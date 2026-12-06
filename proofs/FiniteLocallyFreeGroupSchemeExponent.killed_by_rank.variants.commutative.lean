@@ -80,8 +80,8 @@ across `M ⊗[R] N` can also be moved across `M ⊗[R] (N ⊗[K] P)`.
   of `M`.
 * `LinearMap.tmul_mem_ker_rTensor`: tensoring an element of the kernel of `f` with any `w` gives
   an element of the kernel of `f ⊗ 𝟙`.
-* `LinearMap.tensorComponent`: contraction against the right factor of a tensor product.
-* `LinearMap.tensorComponentEquiv`: tensors as linear maps from the dual of a finite projective
+* `LinearMap.q3`: contraction against the right factor of a tensor product.
+* `LinearMap.qb`: tensors as linear maps from the dual of a finite projective
   right factor.
 * `LinearMap.sum_tensorComponent_tmul`: reconstruct a tensor from a dual family.
 * `LinearMap.tensorComponent_eq_liftBaseChange`: contraction as scalar-linear extension.
@@ -154,19 +154,19 @@ theorem lTensor_rTensor_comm (f : M →ₗ[R] P) (g : N →ₗ[R] Q) (x : M ⊗[
 end Naturality
 
 /-- Apply a linear functional to the right factor of a tensor, linearly in the functional. -/
-noncomputable def tensorComponent : (N →ₗ[R] R) →ₗ[R] M ⊗[R] N →ₗ[R] M :=
+noncomputable def q3 : (N →ₗ[R] R) →ₗ[R] M ⊗[R] N →ₗ[R] M :=
   (compRight R (TensorProduct.rid R M).toLinearMap).comp (lTensorHom M)
 
 /-- A right tensor component sends a pure tensor to the corresponding scalar multiple. -/
 @[simp]
-theorem tensorComponent_tmul (phi : N →ₗ[R] R) (m : M) (n : N) :
-    tensorComponent (R := R) (M := M) phi (m ⊗ₜ[R] n) = phi n • m := by
-  simp [tensorComponent]
+theorem qr (phi : N →ₗ[R] R) (m : M) (n : N) :
+    q3 (R := R) (M := M) phi (m ⊗ₜ[R] n) = phi n • m := by
+  simp [q3]
 
 /-- For a finite projective right factor, contraction identifies tensors with linear maps
 from its dual. This is `dualTensorHomEquiv` transported through `Module.evalEquiv` and
 `TensorProduct.comm`. -/
-noncomputable def tensorComponentEquiv [Module.Projective R N] [Module.Finite R N] :
+noncomputable def qb [Module.Projective R N] [Module.Finite R N] :
     M ⊗[R] N ≃ₗ[R] (Module.Dual R N →ₗ[R] M) :=
   TensorProduct.comm R M N ≪≫ₗ
     TensorProduct.congr (Module.evalEquiv R N) (.refl R M) ≪≫ₗ
@@ -176,10 +176,10 @@ noncomputable def tensorComponentEquiv [Module.Projective R N] [Module.Finite R 
 @[simp]
 theorem tensorComponentEquiv_apply [Module.Projective R N] [Module.Finite R N]
     (x : M ⊗[R] N) (φ : Module.Dual R N) :
-    tensorComponentEquiv x φ = tensorComponent φ x := by
+    qb x φ = q3 φ x := by
   induction x using TensorProduct.induction_on with
   | zero => simp
-  | tmul m n => simp [tensorComponentEquiv]
+  | tmul m n => simp [qb]
   | add x y hx hy => simp [hx, hy]
 
 /-- Taking a right tensor component commutes with a map on both tensor factors. -/
@@ -187,8 +187,8 @@ theorem tensorComponentEquiv_apply [Module.Projective R N] [Module.Finite R N]
 theorem tensorComponent_map {M' : Type x} {N' : Type y}
     [AddCommMonoid M'] [Module R M'] [AddCommMonoid N'] [Module R N']
     (phi : N' →ₗ[R] R) (f : M →ₗ[R] M') (g : N →ₗ[R] N') (t : M ⊗[R] N) :
-    tensorComponent phi (TensorProduct.map f g t) =
-      f (tensorComponent (phi.comp g) t) := by
+    q3 phi (TensorProduct.map f g t) =
+      f (q3 (phi.comp g) t) := by
   induction t using TensorProduct.induction_on with
   | zero => simp
   | add x y hx hy => simp only [map_add, hx, hy]
@@ -198,7 +198,7 @@ theorem tensorComponent_map {M' : Type x} {N' : Type y}
 @[simp]
 theorem tensorComponent_rTensor {M' : Type x} [AddCommMonoid M'] [Module R M']
     (phi : N →ₗ[R] R) (f : M →ₗ[R] M') (t : M ⊗[R] N) :
-    tensorComponent phi (f.rTensor N t) = f (tensorComponent phi t) := by
+    q3 phi (f.rTensor N t) = f (q3 phi t) := by
   simp [rTensor_def]
 
 section
@@ -210,8 +210,8 @@ variable {R M N P : Type*} [CommSemiring R]
 /-- Contraction of the last tensor factor commutes with reassociation. -/
 @[simp]
 theorem tensorComponent_assoc_symm (phi : P →ₗ[R] R) (u : M ⊗[R] (N ⊗[R] P)) :
-    tensorComponent phi ((TensorProduct.assoc R M N P).symm u) =
-      (tensorComponent phi).lTensor M u := by
+    q3 phi ((TensorProduct.assoc R M N P).symm u) =
+      (q3 phi).lTensor M u := by
   induction u using TensorProduct.induction_on with
   | zero => simp
   | add u v hu hv => simp only [map_add, hu, hv]
@@ -220,14 +220,14 @@ theorem tensorComponent_assoc_symm (phi : P →ₗ[R] R) (u : M ⊗[R] (N ⊗[R]
     | zero => simp
     | add v w hv hw => simp only [tmul_add, map_add, hv, hw]
     | tmul n p =>
-      simp only [TensorProduct.assoc_symm_tmul, tensorComponent_tmul,
+      simp only [TensorProduct.assoc_symm_tmul, qr,
         lTensor_tmul, TensorProduct.tmul_smul]
 
 /-- Contracting the middle factor after reassociation is contraction of the left factor of the
 second tensor factor, followed by the left unitor. -/
 @[simp]
 theorem rTensor_tensorComponent_assoc_symm (phi : N →ₗ[R] R) (u : M ⊗[R] (N ⊗[R] P)) :
-    (tensorComponent phi).rTensor P ((TensorProduct.assoc R M N P).symm u) =
+    (q3 phi).rTensor P ((TensorProduct.assoc R M N P).symm u) =
       (TensorProduct.lid R P ∘ₗ phi.rTensor P).lTensor M u := by
   induction u using TensorProduct.induction_on with
   | zero => simp
@@ -388,10 +388,10 @@ For commutative `R`-algebras `A` and `B`, the tensor product `A ⊗[R] B` is the
 `A ← R → B` in commutative semirings. Mathlib's `Algebra.TensorProduct.productMap` expresses this
 universal property for algebra homomorphisms into an `R`-algebra, and
 `Algebra.TensorProduct.ringHom_ext` is its uniqueness half for ring homomorphisms.
-`Algebra.TensorProduct.liftRingHomOfCommute` is the existence half for ring homomorphisms: ring
+`Algebra.TensorProduct.q6` is the existence half for ring homomorphisms: ring
 homomorphisms `x : A →+* T` and `y : B →+* T` which agree on `R` and have commuting images
 induce `a ⊗ b ↦ x a * y b`, for any semirings `A`, `B` and `T`, with no `R`-algebra structure
-on `T` involved; `Algebra.TensorProduct.liftRingHom` is its case of a commutative `T`. This is
+on `T` involved; `Algebra.TensorProduct.qc` is its case of a commutative `T`. This is
 the form needed when `T` already carries an `R`-algebra structure which `x` and `y` do not
 respect, for instance when `T` is itself a tensor product over `R` and `x` twists the first
 factor by a ring automorphism.
@@ -414,11 +414,11 @@ ones, so the public `LinearMap.baseChange` API applies.
   coefficient algebra.
 * `LinearMap.tensorProduct_tmul`, `LinearMap.tensorProductEnd_tmul`: the extension of linear maps
   and of endomorphisms sends `a ⊗ f` to `a • f.baseChange A`.
-* `Algebra.TensorProduct.mulLeft`, `Algebra.TensorProduct.mulRight`: the
+* `Algebra.TensorProduct.qj`, `Algebra.TensorProduct.qy`: the
   multiplication maps `s ⊗ b ↦ s • b` and `b ⊗ t ↦ b * t`.
-* `Algebra.TensorProduct.liftRingHomOfCommute x y h hxy`: the ring homomorphism
+* `Algebra.TensorProduct.q6 x y h hxy`: the ring homomorphism
   `a ⊗ b ↦ x a * y b` for ring homomorphisms with commuting images, and
-  `Algebra.TensorProduct.liftRingHom x y h` for a commutative target.
+  `Algebra.TensorProduct.qc x y h` for a commutative target.
 * `Algebra.TensorProduct.map_productMap_eq_zero_of_comp_eq`: if `p : T → U` equalizes
   `f, g : S → T`, then `p` kills `productMap f g e` (`s ⊗ t ↦ f s * g t`) for every `e` in the
   kernel of multiplication `S ⊗[R] S → S`.
@@ -443,7 +443,7 @@ ones, so the public `LinearMap.baseChange` API applies.
   by the two kernels.
 * `Algebra.TensorProduct.coe_rid`: the right unitor `A ⊗[R] R ≃ₐ[S] A` is, as a function, the
   linear right unitor over `R`, whatever the scalars `S`.
-* `AlgHom.sectionBaseChange`: the base change `T ⊗[A] B →ₐ[T] T` of an `A`-algebra map
+* `AlgHom.qv`: the base change `T ⊗[A] B →ₐ[T] T` of an `A`-algebra map
   `s : B →ₐ[A] A`, that is, the pullback to `Spec T` of the section of `Spec B → Spec A` given by
   `s`, with its value `AlgHom.sectionBaseChange_sum_tmul` on sums of pure tensors, its
   naturality `AlgHom.sectionBaseChange_rTensor` in `T`, and its transitivity
@@ -542,7 +542,7 @@ variable {R A B T : Type*} [CommSemiring R] [Semiring A] [Algebra R A] [Semiring
 `x : A →+* T` and `y : B →+* T` which agree on `R` and have commuting images. This is the
 ring-homomorphism form of `Algebra.TensorProduct.lift`: no `R`-algebra structure on `T` is
 involved, and `T` need not be commutative. -/
-noncomputable def liftRingHomOfCommute (x : A →+* T) (y : B →+* T)
+noncomputable def q6 (x : A →+* T) (y : B →+* T)
     (h : x.comp (algebraMap R A) = y.comp (algebraMap R B))
     (hxy : ∀ a b, Commute (x a) (y b)) : A ⊗[R] B →+* T :=
   let C := Subsemiring.centralizer (Set.range (x.comp (algebraMap R A)))
@@ -565,20 +565,20 @@ variable (x : A →+* T) (y : B →+* T) (h : x.comp (algebraMap R A) = y.comp (
 
 @[simp]
 theorem liftRingHomOfCommute_tmul (a : A) (b : B) :
-    liftRingHomOfCommute x y h hxy (a ⊗ₜ b) = x a * y b := by
+    q6 x y h hxy (a ⊗ₜ b) = x a * y b := by
   -- `lift_tmul` gives `x' a * y' b` in the centralizer, whose subtype coercion is `x a * y b`.
-  unfold liftRingHomOfCommute
+  unfold q6
   rfl
 
 @[simp]
 theorem liftRingHomOfCommute_comp_includeLeftRingHom :
-    (liftRingHomOfCommute x y h hxy).comp includeLeftRingHom = x := by
+    (q6 x y h hxy).comp includeLeftRingHom = x := by
   ext a
   simp
 
 @[simp]
 theorem liftRingHomOfCommute_comp_includeRight :
-    (liftRingHomOfCommute x y h hxy).comp (includeRight : B →ₐ[R] A ⊗[R] B) = y := by
+    (q6 x y h hxy).comp (includeRight : B →ₐ[R] A ⊗[R] B) = y := by
   ext b
   simp
 
@@ -591,27 +591,27 @@ variable {R A B T : Type*} [CommSemiring R] [Semiring A] [Algebra R A] [Semiring
 
 /-- The ring homomorphism `A ⊗[R] B →+* T`, `a ⊗ b ↦ x a * y b`, induced by ring homomorphisms
 `x : A →+* T` and `y : B →+* T` into a commutative semiring which agree on `R`: the case of
-`liftRingHomOfCommute` where the images commute automatically. The sources `A` and `B` need not
+`q6` where the images commute automatically. The sources `A` and `B` need not
 be commutative, and no `R`-algebra structure on `T` is involved. -/
-noncomputable def liftRingHom (x : A →+* T) (y : B →+* T)
+noncomputable def qc (x : A →+* T) (y : B →+* T)
     (h : x.comp (algebraMap R A) = y.comp (algebraMap R B)) : A ⊗[R] B →+* T :=
-  liftRingHomOfCommute x y h fun _ _ ↦ .all _ _
+  q6 x y h fun _ _ ↦ .all _ _
 
 variable (x : A →+* T) (y : B →+* T) (h : x.comp (algebraMap R A) = y.comp (algebraMap R B))
 
 @[simp]
-theorem liftRingHom_tmul (a : A) (b : B) : liftRingHom x y h (a ⊗ₜ b) = x a * y b := by
-  simp [liftRingHom]
+theorem liftRingHom_tmul (a : A) (b : B) : qc x y h (a ⊗ₜ b) = x a * y b := by
+  simp [qc]
 
 @[simp]
 theorem liftRingHom_comp_includeLeftRingHom :
-    (liftRingHom x y h).comp includeLeftRingHom = x := by
+    (qc x y h).comp includeLeftRingHom = x := by
   ext a
   simp
 
 @[simp]
 theorem liftRingHom_comp_includeRight :
-    (liftRingHom x y h).comp (includeRight : B →ₐ[R] A ⊗[R] B) = y := by
+    (qc x y h).comp (includeRight : B →ₐ[R] A ⊗[R] B) = y := by
   ext b
   simp
 
@@ -632,20 +632,20 @@ variable [Algebra R S] [IsScalarTower R S B]
 
 /-- The multiplication map `S ⊗[R] B →ₐ[S] B`, `s ⊗ b ↦ s • b`, for an `S`-algebra `B` which
 need not be commutative. -/
-noncomputable def mulLeft : S ⊗[R] B →ₐ[S] B :=
+noncomputable def qj : S ⊗[R] B →ₐ[S] B :=
   lift (Algebra.ofId S B) (AlgHom.id R B)
     (fun s b ↦ by rw [Algebra.ofId_apply]; exact Algebra.commute_algebraMap_left s _)
 
 @[simp]
 theorem mulLeft_tmul (s : S) (b : B) :
-    (mulLeft (s ⊗ₜ[R] b) : B) = algebraMap S B s * b := by
-  simp [mulLeft]
+    (qj (s ⊗ₜ[R] b) : B) = algebraMap S B s * b := by
+  simp [qj]
 
 /-- Tensor multiplication commutes with an algebra map over `S`. -/
 @[simp]
 theorem mulLeft_map {C : Type*} [Semiring C] [Algebra R C] [Algebra S C]
     [IsScalarTower R S C] (f : B →ₐ[S] C) (x : S ⊗[R] B) :
-    mulLeft (map (AlgHom.id R S) (f.restrictScalars R) x) = f (mulLeft x) := by
+    qj (map (AlgHom.id R S) (f.restrictScalars R) x) = f (qj x) := by
   induction x using TensorProduct.induction_on with
   | zero => simp
   | tmul s b => simp
@@ -655,7 +655,7 @@ omit [Algebra S B] [IsScalarTower R S B] in
 /-- Multiplying the first two factors cancels insertion of `1` in the middle factor. -/
 @[simp]
 theorem mulLeft_map_includeRight (x : S ⊗[R] B) :
-    mulLeft (map (AlgHom.id R S) (includeRight : B →ₐ[R] S ⊗[R] B) x) = x := by
+    qj (map (AlgHom.id R S) (includeRight : B →ₐ[R] S ⊗[R] B) x) = x := by
   induction x using TensorProduct.induction_on with
   | zero => simp
   | tmul s b => simp [algebraMap_apply, tmul_mul_tmul]
@@ -663,14 +663,14 @@ theorem mulLeft_map_includeRight (x : S ⊗[R] B) :
 
 /-- The multiplication map `B ⊗[R] S →ₐ[S] B`, `b ⊗ t ↦ b * t`, for an `S`-algebra `B` which
 need not be commutative. -/
-noncomputable def mulRight : B ⊗[R] S →ₐ[S] B :=
+noncomputable def qy : B ⊗[R] S →ₐ[S] B :=
   lift (AlgHom.id S B) (IsScalarTower.toAlgHom R S B)
     (fun b t ↦ by rw [IsScalarTower.coe_toAlgHom']; exact Algebra.commute_algebraMap_right t b)
 
 @[simp]
 theorem mulRight_tmul (b : B) (t : S) :
-    (mulRight (b ⊗ₜ[R] t) : B) = b * algebraMap S B t := by
-  simp [mulRight]
+    (qy (b ⊗ₜ[R] t) : B) = b * algebraMap S B t := by
+  simp [qy]
 
 /-- Multiplication on a self-tensor product is natural in the algebra. -/
 @[simp]
@@ -725,21 +725,21 @@ variable {A B : Type*} [CommSemiring A] [Semiring B] [Algebra A B]
 /-- The base change `T ⊗[A] B →ₐ[T] T`, `t ⊗ b ↦ t * s b`, of an `A`-algebra map
 `s : B →ₐ[A] A`. Geometrically, `s` is a section of `Spec B → Spec A`, and this is its pullback
 along `Spec T → Spec A`. -/
-noncomputable def sectionBaseChange (s : B →ₐ[A] A) (T : Type*) [CommSemiring T] [Algebra A T] :
+noncomputable def qv (s : B →ₐ[A] A) (T : Type*) [CommSemiring T] [Algebra A T] :
     T ⊗[A] B →ₐ[T] T :=
   Algebra.TensorProduct.productLeftAlgHom (AlgHom.id T T) ((Algebra.ofId A T).comp s)
 
 @[simp]
-theorem sectionBaseChange_tmul (s : B →ₐ[A] A) {T : Type*} [CommSemiring T] [Algebra A T] (t : T)
-    (b : B) : s.sectionBaseChange T (t ⊗ₜ b) = t * algebraMap A T (s b) := by
-  simp [sectionBaseChange]
+theorem qp (s : B →ₐ[A] A) {T : Type*} [CommSemiring T] [Algebra A T] (t : T)
+    (b : B) : s.qv T (t ⊗ₜ b) = t * algebraMap A T (s b) := by
+  simp [qv]
 
 /-- The base change of a section is natural in the base: it commutes with
 `Algebra.TensorProduct.rTensor B φ` for an `A`-algebra map `φ : T →ₐ[A] T'`. -/
 @[simp]
 theorem sectionBaseChange_rTensor (s : B →ₐ[A] A) {T T' : Type*} [CommSemiring T] [Algebra A T]
     [CommSemiring T'] [Algebra A T'] (φ : T →ₐ[A] T') (x : T ⊗[A] B) :
-    s.sectionBaseChange T' (Algebra.TensorProduct.rTensor B φ x) = φ (s.sectionBaseChange T x) := by
+    s.qv T' (Algebra.TensorProduct.rTensor B φ x) = φ (s.qv T x) := by
   induction x using TensorProduct.induction_on with
   | zero => simp
   | tmul t b => simp
@@ -752,15 +752,15 @@ then to `T` is base changing `s` to `T`, through the identification
 theorem sectionBaseChange_sectionBaseChange {B : Type*} [CommSemiring B] [Algebra A B]
     (s : B →ₐ[A] A) {A' T : Type*} [CommSemiring A'] [Algebra A A'] [CommSemiring T]
     [Algebra A T] [Algebra A' T] [IsScalarTower A A' T] (x : T ⊗[A'] (A' ⊗[A] B)) :
-    (s.sectionBaseChange A').sectionBaseChange T x =
-      s.sectionBaseChange T (Algebra.TensorProduct.cancelBaseChange A A' T T B x) := by
+    (s.qv A').qv T x =
+      s.qv T (Algebra.TensorProduct.cancelBaseChange A A' T T B x) := by
   induction x using TensorProduct.induction_on with
   | zero => simp
   | tmul t y =>
     induction y using TensorProduct.induction_on with
     | zero => simp
     | tmul a b =>
-      simp only [sectionBaseChange_tmul, Algebra.TensorProduct.cancelBaseChange_tmul,
+      simp only [qp, Algebra.TensorProduct.cancelBaseChange_tmul,
         Algebra.smul_def, IsScalarTower.algebraMap_apply A A' T, map_mul]
       ac_rfl
     | add y z hy hz => simp only [tmul_add, map_add, hy, hz]
@@ -823,7 +823,7 @@ data, the element `1` is the counit and multiplication is successive contraction
 comultiplication. Only when the counit laws hold (for a `Coalgebra`) is this `1` a
 multiplicative identity.
 
-The file also provides the exterior convolution product `WithConv.mulTensor`: linear maps
+The file also provides the exterior convolution product `WithConv.q2`: linear maps
 out of modules `M` and `N`, valued in a (not necessarily unital or associative) algebra,
 applied legwise on `M ⊗[R] N` and multiplied in the codomain. Its normalization rules (zero,
 addition, scalars) and its multiplicativity for the convolution product make it the engine for
@@ -862,7 +862,7 @@ this controls the binomial expansion of the powers of `x`.
 * `TauCeti.Bialgebra.ofConv_one_eq_counitAlgHom`: the identity base-valued point is the counit.
 * `AlgHom.map_comp_comulAlgHom_of_mul`: an algebra map into a commutative bialgebra respects
   the comultiplications when pre-composition with it is multiplicative on points.
-* `WithConv.mulTensor`: the exterior convolution product, with its
+* `WithConv.q2`: the exterior convolution product, with its
   normalization rules and `WithConv.mulTensor_convMul`.
 * `NonUnitalAlgHom.toConv_coe_comp_mul'`: a non-unital algebra map composed with
   multiplication is its own exterior square, with the algebra-map form
@@ -909,7 +909,7 @@ theorem comul_eq_convMul_includeLeft_includeRight :
       toConv (Algebra.TensorProduct.includeLeft (R := R) (A := C) (B := C)).toLinearMap *
         toConv (Algebra.TensorProduct.includeRight (R := R) (A := C) (B := C)).toLinearMap := by
   apply WithConv.ofConv_injective
-  have hmul : LinearMap.mul' R (C ⊗[R] C) ∘ₗ
+  have z1 : LinearMap.mul' R (C ⊗[R] C) ∘ₗ
       TensorProduct.map
         (Algebra.TensorProduct.includeLeft (R := R) (A := C) (B := C)).toLinearMap
         (Algebra.TensorProduct.includeRight (R := R) (A := C) (B := C)).toLinearMap =
@@ -921,7 +921,7 @@ theorem comul_eq_convMul_includeLeft_includeRight :
     ext x y
     simp
   simp only [LinearMap.convMul_def]
-  rw [← LinearMap.comp_assoc, hmul]
+  rw [← LinearMap.comp_assoc, z1]
   simp
 
 end Coalgebra
@@ -992,59 +992,59 @@ namespace WithConv
 /-- The exterior convolution product on `M ⊗[R] N`: apply one factor on each tensor
 leg and multiply the results in the coefficients. It underlies the Leibniz-rule
 manipulations for counit-valued derivations (there at `N = M`): a derivation `d` composed with
-the multiplication of the bialgebra is the sum `mulTensor 1 d + mulTensor d 1` of its two
+the multiplication of the bialgebra is the sum `q2 1 d + q2 d 1` of its two
 exterior products with the counit. -/
-def mulTensor (s : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) :
+def q2 (s : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) :
     WithConv (M ⊗[R] N →ₗ[R] S) :=
   toConv (LinearMap.mul' R S ∘ₗ map s.ofConv t.ofConv)
 
 /-- The exterior product evaluates a pure tensor legwise and multiplies the results
 in the coefficients. -/
 @[simp]
-lemma mulTensor_apply_tmul
+lemma qs
     (s : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) (x : M) (y : N) :
-    (mulTensor s t).ofConv (x ⊗ₜ[R] y) = s.ofConv x * t.ofConv y := by
-  simp [mulTensor]
+    (q2 s t).ofConv (x ⊗ₜ[R] y) = s.ofConv x * t.ofConv y := by
+  simp [q2]
 
 /-- The exterior product vanishes when the left factor is zero. -/
 @[simp]
 lemma mulTensor_zero_left (t : WithConv (N →ₗ[R] S)) :
-    mulTensor (0 : WithConv (M →ₗ[R] S)) t = 0 := by
+    q2 (0 : WithConv (M →ₗ[R] S)) t = 0 := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp
 
 /-- The exterior product vanishes when the right factor is zero. -/
 @[simp]
 lemma mulTensor_zero_right (s : WithConv (M →ₗ[R] S)) :
-    mulTensor s (0 : WithConv (N →ₗ[R] S)) = 0 := by
+    q2 s (0 : WithConv (N →ₗ[R] S)) = 0 := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp
 
 /-- The exterior product is additive in the left factor. -/
 @[simp]
 lemma mulTensor_add_left (s₁ s₂ : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) :
-    mulTensor (s₁ + s₂) t = mulTensor s₁ t + mulTensor s₂ t := by
+    q2 (s₁ + s₂) t = q2 s₁ t + q2 s₂ t := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp [add_mul]
 
 /-- The exterior product is additive in the right factor. -/
 @[simp]
 lemma mulTensor_add_right (s : WithConv (M →ₗ[R] S)) (t₁ t₂ : WithConv (N →ₗ[R] S)) :
-    mulTensor s (t₁ + t₂) = mulTensor s t₁ + mulTensor s t₂ := by
+    q2 s (t₁ + t₂) = q2 s t₁ + q2 s t₂ := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp [mul_add]
 
 /-- Scalars pull out of the left factor of the exterior product. -/
 @[simp]
 lemma mulTensor_smul_left (r : R) (s : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) :
-    mulTensor (r • s) t = r • mulTensor s t := by
+    q2 (r • s) t = r • q2 s t := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp [smul_mul_assoc]
 
 /-- Scalars pull out of the right factor of the exterior product. -/
 @[simp]
 lemma mulTensor_smul_right (r : R) (s : WithConv (M →ₗ[R] S)) (t : WithConv (N →ₗ[R] S)) :
-    mulTensor s (r • t) = r • mulTensor s t := by
+    q2 s (r • t) = r • q2 s t := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
   simp [mul_smul_comm]
 
@@ -1067,9 +1067,9 @@ associative. -/
 @[simp]
 lemma toConv_coe_comp_mul' (g : A →ₙₐ[R] S) :
     toConv ((g : A →ₗ[R] S) ∘ₗ LinearMap.mul' R A) =
-      mulTensor (toConv (g : A →ₗ[R] S)) (toConv (g : A →ₗ[R] S)) := by
+      q2 (toConv (g : A →ₗ[R] S)) (toConv (g : A →ₗ[R] S)) := by
   -- Not a re-derivation: this is Mathlib's `NonUnitalAlgHom.comp_mul'` transported into the
-  -- file's own `mulTensor` vocabulary, which is what consumers rewrite with.
+  -- file's own `q2` vocabulary, which is what consumers rewrite with.
   exact congrArg toConv (NonUnitalAlgHom.comp_mul' g)
 
 end NonUnitalAlgHom
@@ -1084,7 +1084,7 @@ are written in. -/
 @[simp]
 lemma toConv_toLinearMap_comp_mul' (g : A →ₐ[R] S) :
     toConv (g.toLinearMap ∘ₗ LinearMap.mul' R A) =
-      mulTensor (toConv g.toLinearMap) (toConv g.toLinearMap) :=
+      q2 (toConv g.toLinearMap) (toConv g.toLinearMap) :=
   (g : A →ₙₐ[R] S).toConv_coe_comp_mul'
 
 end AlgHom
@@ -1109,9 +1109,9 @@ coefficients need to be commutative and associative, but not unital. -/
 @[simp]
 lemma mulTensor_convMul
     (s u : WithConv (C →ₗ[R] S)) (t v : WithConv (D →ₗ[R] S)) :
-    mulTensor s t * mulTensor u v = mulTensor (s * u) (t * v) := by
+    q2 s t * q2 u v = q2 (s * u) (t * v) := by
   refine ofConv_injective (TensorProduct.ext' fun x y => ?_)
-  simp only [LinearMap.convMul_apply, TensorProduct.comul_tmul, mulTensor_apply_tmul]
+  simp only [LinearMap.convMul_apply, TensorProduct.comul_tmul, qs]
   -- On pure tensors `Δ x = a ⊗ b` and `Δ y = c ⊗ d` both sides are
   -- `s a * u b * (t c * v d)` up to `mul_mul_mul_comm`; extend additively in each leg.
   induction (CoalgebraStruct.comul x : C ⊗[R] C) with
@@ -1254,7 +1254,7 @@ private noncomputable def tensorShearInv : H ⊗[R] H →ₐ[R] H ⊗[R] H :=
     ((toConv (includeLeft : H →ₐ[R] H ⊗[R] H))⁻¹ * toConv includeRight).ofConv
     (fun _ _ ↦ .all _ _)
 
-private theorem tensorShearHom_comp_inv :
+private theorem qn :
     (tensorShearHom (R := R) (H := H)).comp tensorShearInv = AlgHom.id R _ := by
   apply Algebra.TensorProduct.ext
   · simp [AlgHom.comp_assoc, tensorShearHom, tensorShearInv]
@@ -1271,7 +1271,7 @@ private theorem tensorShearHom_comp_inv :
       Bialgebra.comulPoint_eq_include_mul] using
       inv_mul_cancel_left (toConv (includeLeft : H →ₐ[R] H ⊗[R] H)) (toConv includeRight)
 
-private theorem tensorShearInv_comp_hom :
+private theorem qo :
     (tensorShearInv (R := R) (H := H)).comp tensorShearHom = AlgHom.id R _ := by
   apply Algebra.TensorProduct.ext
   · simp [AlgHom.comp_assoc, tensorShearHom, tensorShearInv]
@@ -1286,24 +1286,24 @@ private theorem tensorShearInv_comp_hom :
 
 /-- The coordinate automorphism of `(g, h) ↦ (g, gh)` on the tensor square of a
 commutative Hopf algebra. -/
-noncomputable def tensorShearMulRight : H ⊗[R] H ≃ₐ[R] H ⊗[R] H :=
+noncomputable def q7 : H ⊗[R] H ≃ₐ[R] H ⊗[R] H :=
   AlgEquiv.ofAlgHom tensorShearHom tensorShearInv
-    tensorShearHom_comp_inv tensorShearInv_comp_hom
+    qn qo
 
 /-- The tensor shear fixes the first coordinate and multiplies the second by it. -/
 @[simp]
 theorem tensorShearMulRight_tmul (a b : H) :
-    tensorShearMulRight (R := R) (a ⊗ₜ[R] b) =
+    q7 (R := R) (a ⊗ₜ[R] b) =
       (a ⊗ₜ[R] 1) * Coalgebra.comul (R := R) b := by
-  simp [tensorShearMulRight, tensorShearHom]
+  simp [q7, tensorShearHom]
 
 /-- The inverse tensor shear divides the second coordinate by the first. -/
 @[simp]
 theorem tensorShearMulRight_symm_tmul (a b : H) :
-    (tensorShearMulRight (R := R)).symm (a ⊗ₜ[R] b) =
+    (q7 (R := R)).symm (a ⊗ₜ[R] b) =
       (a ⊗ₜ[R] 1) * TensorProduct.map (HopfAlgebraStruct.antipode R) LinearMap.id
         (Coalgebra.comul (R := R) b) := by
-  simp only [tensorShearMulRight, AlgEquiv.ofAlgHom_symm_apply, tensorShearInv, lift_tmul,
+  simp only [q7, AlgEquiv.ofAlgHom_symm_apply, tensorShearInv, lift_tmul,
     includeLeft_apply, AlgHom.convMul_apply]
   congr 1
   induction Coalgebra.comul (R := R) b with
@@ -1323,12 +1323,12 @@ private noncomputable def tensorShearMulRightBaseChangeAux :
     (A ⊗[R] H) ⊗[R] H ≃ₐ[R] (A ⊗[R] H) ⊗[R] H :=
   (Algebra.TensorProduct.assoc R R R A H H).trans
     ((Algebra.TensorProduct.congr (AlgEquiv.refl : A ≃ₐ[R] A)
-      (tensorShearMulRight (R := R) (H := H))).trans
+      (q7 (R := R) (H := H))).trans
         (Algebra.TensorProduct.assoc R R R A H H).symm)
 
 /-- The Hopf tensor shear after scalar extension to `A`, regarded as an automorphism over
 `A ⊗[R] H`: pullback by `(x, g, h) ↦ (x, g, gh)` fixes the coordinates `(x, g)`. -/
-noncomputable def tensorShearMulRightBaseChange :
+noncomputable def q4 :
     (A ⊗[R] H) ⊗[R] H ≃ₐ[A ⊗[R] H] (A ⊗[R] H) ⊗[R] H :=
   AlgEquiv.ofRingEquiv (f := (tensorShearMulRightBaseChangeAux A).toRingEquiv) fun z ↦ by
     simp only [Algebra.TensorProduct.algebraMap_apply, Algebra.algebraMap_self, RingHom.id_apply]
@@ -1343,52 +1343,52 @@ tensor factor is fixed, and the last factor `h` is replaced by its comultiplicat
 by `g` in the middle factor. -/
 @[simp]
 theorem tensorShearMulRightBaseChange_tmul (a : A) (g h : H) :
-    tensorShearMulRightBaseChange A ((a ⊗ₜ[R] g) ⊗ₜ[R] h) =
+    q4 A ((a ⊗ₜ[R] g) ⊗ₜ[R] h) =
       (Algebra.TensorProduct.assoc R R R A H H).symm
         (a ⊗ₜ[R] ((g ⊗ₜ[R] 1) * Coalgebra.comul (R := R) h)) := by
-  simp [tensorShearMulRightBaseChange, tensorShearMulRightBaseChangeAux]
+  simp [q4, tensorShearMulRightBaseChangeAux]
 
 /-- The inverse scalar-extended shear is pullback along the point map `(x, u, v) ↦ (x, u, u⁻¹v)`.
 On a pure tensor this sends `(a ⊗ g) ⊗ h` to `a ⊗ ((g ⊗ 1) * (S ⊗ id)(Δ(h)))`, up to
 reassociation, where `S` is the antipode. -/
 @[simp]
 theorem tensorShearMulRightBaseChange_symm_tmul (a : A) (g h : H) :
-    (tensorShearMulRightBaseChange A).symm ((a ⊗ₜ[R] g) ⊗ₜ[R] h) =
+    (q4 A).symm ((a ⊗ₜ[R] g) ⊗ₜ[R] h) =
       (Algebra.TensorProduct.assoc R R R A H H).symm
         (a ⊗ₜ[R] ((g ⊗ₜ[R] 1) * TensorProduct.map (HopfAlgebraStruct.antipode R) LinearMap.id
           (Coalgebra.comul (R := R) h))) := by
-  simp [tensorShearMulRightBaseChange, tensorShearMulRightBaseChangeAux]
+  simp [q4, tensorShearMulRightBaseChangeAux]
 
 end BaseChange
 
 /-- The mirror tensor shear, which pulls back along `(g, h) ↦ (g h, h⁻¹)`. -/
-noncomputable def tensorShearMulLeftInvRight : H ⊗[R] H →ₐ[R] H ⊗[R] H :=
+noncomputable def q5 : H ⊗[R] H →ₐ[R] H ⊗[R] H :=
   lift (Bialgebra.comulAlgHom R H) (includeRight.comp (HopfAlgebra.antipodeAlgHom R H))
     (fun _ _ ↦ .all _ _)
 
 /-- On pure tensors the mirror tensor shear is `a ⊗ b ↦ Δ(a) * (1 ⊗ S(b))`, the pullback along
 `(g, h) ↦ (g h, h⁻¹)`. -/
 @[simp]
-theorem tensorShearMulLeftInvRight_tmul (a b : H) :
-    tensorShearMulLeftInvRight (R := R) (a ⊗ₜ[R] b) =
+theorem qe (a b : H) :
+    q5 (R := R) (a ⊗ₜ[R] b) =
       Coalgebra.comul (R := R) a * (1 ⊗ₜ[R] HopfAlgebra.antipode R b) := by
-  simp [tensorShearMulLeftInvRight]
+  simp [q5]
 
 /-- Applying the mirror tensor shear after comultiplication leaves the left coordinate. -/
 @[simp]
 theorem tensorShearMulLeftInvRight_comul (x : H) :
-    tensorShearMulLeftInvRight (R := R) (Coalgebra.comul (R := R) x) =
+    q5 (R := R) (Coalgebra.comul (R := R) x) =
       x ⊗ₜ[R] (1 : H) := by
   let Φ : H ⊗[R] (H ⊗[R] H) →ₗ[R] H ⊗[R] H :=
     (LinearMap.mul' R H ∘ₗ (HopfAlgebra.antipode R).lTensor H).lTensor H
-  have hshear (y : H ⊗[R] H) :
-      tensorShearMulLeftInvRight (R := R) y =
+  have z1 (y : H ⊗[R] H) :
+      q5 (R := R) y =
         Φ (TensorProduct.assoc R H H H ((Coalgebra.comul (R := R)).rTensor H y)) := by
     induction y with
     | zero => simp_all
     | add y z hy hz => simp only [map_add, hy, hz]
     | tmul a b =>
-      simp only [tensorShearMulLeftInvRight_tmul, LinearMap.rTensor_tmul]
+      simp only [qe, LinearMap.rTensor_tmul]
       induction Coalgebra.comul (R := R) a with
       | zero => simp_all
       | add y z hy hz => simp only [add_mul, map_add, TensorProduct.add_tmul, hy, hz]
@@ -1397,7 +1397,7 @@ theorem tensorShearMulLeftInvRight_comul (x : H) :
       (Algebra.linearMap R H).lTensor H ∘ₗ (Coalgebra.counit (R := R) (A := H)).lTensor H := by
     rw [← LinearMap.lTensor_comp, LinearMap.comp_assoc, HopfAlgebra.mul_antipode_lTensor_comul,
       LinearMap.lTensor_comp]
-  rw [hshear, Coalgebra.coassoc_apply, ← LinearMap.comp_apply (f := Φ), hΦ,
+  rw [z1, Coalgebra.coassoc_apply, ← LinearMap.comp_apply (f := Φ), hΦ,
     LinearMap.comp_apply, Coalgebra.lTensor_counit_comul]
   simp
 
@@ -1434,7 +1434,7 @@ Mathlib's `AlgHom.convInv` and `AlgHom.convGroup` additionally assume that the s
 commutative and the value algebra is a bialgebra; the constructions here remove those requirements.
 
 The construction is functorial in the value algebra: post-composition with an `R`-algebra
-homomorphism `φ : A →ₐ[R] B` gives a monoid homomorphism `mapValue φ` between the convolution
+homomorphism `φ : A →ₐ[R] B` gives a monoid homomorphism `q8 φ` between the convolution
 monoids, preserving identities and composition. This part needs only the bialgebra structure
 on `H` (the convolution monoid), so it lives in its own `Bialgebra` section.
 
@@ -1453,20 +1453,20 @@ the inverse.
   is cocommutative.
 * `WithConv.algHom_toConv_mul_toConv_inv`, `WithConv.algHom_toConv_inv_mul_toConv`: a point and
   its inverse are convolution inverses as linear maps.
-* `AlgHom.mapValue`: post-composition with `φ : A →ₐ[R] B` as a monoid homomorphism of
+* `AlgHom.q8`: post-composition with `φ : A →ₐ[R] B` as a monoid homomorphism of
   convolution monoids, with `AlgHom.ofConv_comp_mapValue` describing it on underlying
-  homomorphisms, `AlgHom.mapValue_id`, `AlgHom.mapValue_comp` recording its
+  homomorphisms, `AlgHom.qt`, `AlgHom.ql` recording its
   functoriality in the value algebra, `AlgHom.mapValue_injective` recording that it loses no
   information when `φ` does not, and `AlgHom.range_mapValue` describing its image.
 * `AlgHom.mem_mrange_mapValue_iff_mapValue_eq_mapValue`: points preserve equalizers; when an
   injective `φ` maps onto the equalizer of `ψ₁` and `ψ₂`, the points coming from the source of `φ`
-  are those on which `mapValue ψ₁` and `mapValue ψ₂` agree.
+  are those on which `q8 ψ₁` and `q8 ψ₂` agree.
 * `AlgHom.mem_mrange_mapValue_iff_mapValue_eq`: when the image of an injective `φ` is the fixed
   ring of an endomorphism `τ`, the points coming from the source of `φ` are those fixed by
-  `mapValue τ`.
+  `q8 τ`.
 * `AlgEquiv.mapValueMulEquiv`: an isomorphism of value algebras induces an isomorphism of
   convolution monoids.
-* `AlgHom.piValueMulEquiv`: points valued in a product of commutative algebras are families of
+* `AlgHom.qg`: points valued in a product of commutative algebras are families of
   points valued in the factors.
 * `AlgHom.mapValue_mapValue_ofId`: extending a base-valued point to `A` and then mapping it along
   `φ : A →ₐ[R] B` extends it to `B`.
@@ -1495,39 +1495,39 @@ variable [Semiring H] [_root_.HopfAlgebra R H] [CommSemiring A] [Algebra R A]
 noncommutative: `S` is an antihomomorphism (`HopfAlgebra.antipode_mul_antidistrib`), and `A` is
 commutative, so `f ∘ S` is a homomorphism. The construction composes
 `HopfAlgebra.antipodeAlgHomOp` with `AlgHom.fromOpposite`. -/
-noncomputable def antipodeComp (f : H →ₐ[R] A) : H →ₐ[R] A :=
+noncomputable def q9 (f : H →ₐ[R] A) : H →ₐ[R] A :=
   (f.fromOpposite fun x y => Commute.all (f x) (f y)).comp (HopfAlgebra.antipodeAlgHomOp R H)
 
-/-- Evaluation of `antipodeComp f` at an element `h : H` is `f (S h)`. -/
+/-- Evaluation of `q9 f` at an element `h : H` is `f (S h)`. -/
 @[simp]
-lemma antipodeComp_apply (f : H →ₐ[R] A) (h : H) :
-    antipodeComp f h = f (antipode R h) := (rfl)
+lemma qd (f : H →ₐ[R] A) (h : H) :
+    q9 f h = f (antipode R h) := (rfl)
 
-/-- The underlying linear map of `antipodeComp f` is `f.toLinearMap ∘ₗ antipode R`. -/
+/-- The underlying linear map of `q9 f` is `f.toLinearMap ∘ₗ antipode R`. -/
 @[simp]
 lemma toLinearMap_antipodeComp (f : H →ₐ[R] A) :
-    (antipodeComp f).toLinearMap = f.toLinearMap ∘ₗ antipode R :=
-  LinearMap.ext (antipodeComp_apply f)
+    (q9 f).toLinearMap = f.toLinearMap ∘ₗ antipode R :=
+  LinearMap.ext (qd f)
 
 /-- The convolution inverse of an `R`-algebra homomorphism `f : H →ₐ[R] A` out of a Hopf
 algebra is `f ∘ S`, where `S` is the antipode. The source need only be a semiring, so it can be
 noncommutative, and the commutative value algebra `A` need not be a bialgebra. -/
 noncomputable instance convInvOfSemiring : Inv (WithConv (H →ₐ[R] A)) where
-  inv f := toConv (antipodeComp f.ofConv)
+  inv f := toConv (q9 f.ofConv)
 
 /-- The convolution inverse of `f` is `f ∘ S`, where `S` is the antipode:
-`f⁻¹ = toConv (antipodeComp f.ofConv)`. -/
+`f⁻¹ = toConv (q9 f.ofConv)`. -/
 lemma _root_.WithConv.algHom_inv_def (f : WithConv (H →ₐ[R] A)) :
-    f⁻¹ = toConv (antipodeComp f.ofConv) := rfl
+    f⁻¹ = toConv (q9 f.ofConv) := rfl
 
 /-- Pointwise, the convolution inverse of `f` sends `h` to `f (S h)`, where `S` is the
 antipode. -/
 @[simp]
 lemma _root_.WithConv.algHom_inv_apply (f : WithConv (H →ₐ[R] A)) (h : H) :
     f⁻¹ h = f.ofConv (antipode R h) := by
-  -- `algHom_inv_def` exposes `toConv (antipodeComp f.ofConv)`; under the coercion from `WithConv`,
+  -- `algHom_inv_def` exposes `toConv (q9 f.ofConv)`; under the coercion from `WithConv`,
   -- `(toConv g) h` evaluates as `g h`.
-  rw [WithConv.algHom_inv_def, AlgHom.antipodeComp_apply]
+  rw [WithConv.algHom_inv_def, AlgHom.qd]
 
 /-- For a Hopf algebra `H` over `R` and a commutative `R`-algebra `A`, the convolution
 monoid of `R`-algebra homomorphisms `H →ₐ[R] A` is a group, with inverse `f ↦ f ∘ S`. When
@@ -1548,16 +1548,16 @@ noncomputable instance convGroupOfSemiring : Group (WithConv (H →ₐ[R] A)) wh
 it back: `f ∘ S² = f`, since `f ∘ S` is the convolution inverse of `f` and inversion in the
 convolution group is involutive. The antipode itself need not be involutive. -/
 @[simp]
-lemma antipodeComp_antipodeComp (f : H →ₐ[R] A) : antipodeComp (antipodeComp f) = f := by
+lemma qk (f : H →ₐ[R] A) : q9 (q9 f) = f := by
   simpa only [WithConv.algHom_inv_def, ofConv_toConv] using
     congrArg WithConv.ofConv (inv_inv (toConv f))
 
-/-- Pointwise form of `antipodeComp_antipodeComp`: an algebra homomorphism into a commutative
+/-- Pointwise form of `qk`: an algebra homomorphism into a commutative
 algebra is invariant under the square of the antipode, `f (S (S h)) = f h`. -/
 @[simp]
 lemma apply_antipode_antipode (f : H →ₐ[R] A) (h : H) :
     f (antipode R (antipode R h)) = f h := by
-  simpa only [antipodeComp_apply] using DFunLike.congr_fun (antipodeComp_antipodeComp f) h
+  simpa only [qd] using DFunLike.congr_fun (qk f) h
 
 end Hopf
 
@@ -1572,29 +1572,29 @@ monoids. This needs only the bialgebra structure on `H`. When `H` is moreover a 
 these convolution monoids are the convolution groups (`convGroupOfSemiring`); a `MonoidHom`
 between groups is automatically a group homomorphism, so no separate construction is needed
 there. -/
-noncomputable def mapValue (φ : A →ₐ[R] B) :
+noncomputable def q8 (φ : A →ₐ[R] B) :
     WithConv (H →ₐ[R] A) →* WithConv (H →ₐ[R] B) where
   toFun f := toConv (φ.comp f.ofConv)
   map_one' := by simp [AlgHom.convOne_def, ← AlgHom.comp_assoc]
   map_mul' f g := by simp [AlgHom.comp_convMul_distrib]
 
-/-- `mapValue φ` acts pointwise by post-composition: `(mapValue φ f) = φ ∘ f`. -/
+/-- `q8 φ` acts pointwise by post-composition: `(q8 φ f) = φ ∘ f`. -/
 @[simp]
 lemma mapValue_apply (φ : A →ₐ[R] B) (f : WithConv (H →ₐ[R] A)) :
-    mapValue φ f = toConv (φ.comp f.ofConv) := (rfl)
+    q8 φ f = toConv (φ.comp f.ofConv) := (rfl)
 
-/-- `mapValue` preserves the identity: `mapValue (𝟙 A)` is the identity monoid homomorphism. -/
+/-- `q8` preserves the identity: `q8 (𝟙 A)` is the identity monoid homomorphism. -/
 @[simp]
-lemma mapValue_id :
-    mapValue (H := H) (AlgHom.id R A) = MonoidHom.id (WithConv (H →ₐ[R] A)) := by
+lemma qt :
+    q8 (H := H) (AlgHom.id R A) = MonoidHom.id (WithConv (H →ₐ[R] A)) := by
   ext f : 1
   simp
 
 variable {C : Type*} [CommSemiring C] [Algebra R C]
 
-/-- `mapValue` preserves composition: `mapValue (ψ ∘ φ) = mapValue ψ ∘ mapValue φ`. -/
-lemma mapValue_comp (ψ : B →ₐ[R] C) (φ : A →ₐ[R] B) :
-    mapValue (H := H) (ψ.comp φ) = (mapValue ψ).comp (mapValue φ) := by
+/-- `q8` preserves composition: `q8 (ψ ∘ φ) = q8 ψ ∘ q8 φ`. -/
+lemma ql (ψ : B →ₐ[R] C) (φ : A →ₐ[R] B) :
+    q8 (H := H) (ψ.comp φ) = (q8 ψ).comp (q8 φ) := by
   ext f : 1
   simp [AlgHom.comp_assoc]
 
@@ -1602,23 +1602,23 @@ lemma mapValue_comp (ψ : B →ₐ[R] C) (φ : A →ₐ[R] B) :
 isomorphism of convolution monoids, with inverse induced by `e.symm`. -/
 noncomputable def _root_.AlgEquiv.mapValueMulEquiv (e : A ≃ₐ[R] B) :
     WithConv (H →ₐ[R] A) ≃* WithConv (H →ₐ[R] B) where
-  toFun := mapValue (e : A →ₐ[R] B)
-  invFun := mapValue (e.symm : B →ₐ[R] A)
+  toFun := q8 (e : A →ₐ[R] B)
+  invFun := q8 (e.symm : B →ₐ[R] A)
   left_inv f := by
-    rw [← MonoidHom.comp_apply, ← mapValue_comp, AlgEquiv.symm_comp, mapValue_id,
+    rw [← MonoidHom.comp_apply, ← ql, AlgEquiv.symm_comp, qt,
       MonoidHom.id_apply]
   right_inv f := by
-    rw [← MonoidHom.comp_apply, ← mapValue_comp, AlgEquiv.comp_symm, mapValue_id,
+    rw [← MonoidHom.comp_apply, ← ql, AlgEquiv.comp_symm, qt,
       MonoidHom.id_apply]
   map_mul' := map_mul _
 
 @[simp]
 lemma _root_.AlgEquiv.mapValueMulEquiv_apply (e : A ≃ₐ[R] B) (f : WithConv (H →ₐ[R] A)) :
-    e.mapValueMulEquiv f = mapValue (e : A →ₐ[R] B) f := (rfl)
+    e.mapValueMulEquiv f = q8 (e : A →ₐ[R] B) f := (rfl)
 
 @[simp]
 lemma _root_.AlgEquiv.mapValueMulEquiv_symm_apply (e : A ≃ₐ[R] B) (f : WithConv (H →ₐ[R] B)) :
-    e.mapValueMulEquiv.symm f = mapValue (e.symm : B →ₐ[R] A) f := (rfl)
+    e.mapValueMulEquiv.symm f = q8 (e.symm : B →ₐ[R] A) f := (rfl)
 
 end Bialgebra
 
@@ -1630,21 +1630,21 @@ variable [Semiring H] [_root_.Bialgebra R H] {ι : Type*} {B : ι → Type*}
 /-- **Points valued in a product.** A point valued in a product `∀ i, B i` of commutative
 algebras is the family of its components, as an isomorphism of convolution monoids. Its inverse
 is Mathlib's `AlgHom.pi`. -/
-noncomputable def piValueMulEquiv :
+noncomputable def qg :
     WithConv (H →ₐ[R] ∀ i, B i) ≃* ∀ i, WithConv (H →ₐ[R] B i) where
-  toFun f i := mapValue (Pi.evalAlgHom R B i) f
+  toFun f i := q8 (Pi.evalAlgHom R B i) f
   invFun g := toConv (AlgHom.pi fun i ↦ (g i).ofConv)
   left_inv _ := rfl
   right_inv _ := rfl
-  map_mul' f g := funext fun i ↦ map_mul (mapValue (Pi.evalAlgHom R B i)) f g
+  map_mul' f g := funext fun i ↦ map_mul (q8 (Pi.evalAlgHom R B i)) f g
 
 @[simp]
 lemma piValueMulEquiv_apply (f : WithConv (H →ₐ[R] ∀ i, B i)) (i : ι) (h : H) :
-    (piValueMulEquiv f i).ofConv h = f.ofConv h i := (rfl)
+    (qg f i).ofConv h = f.ofConv h i := (rfl)
 
 @[simp]
 lemma piValueMulEquiv_symm_apply (g : ∀ i, WithConv (H →ₐ[R] B i)) (h : H) (i : ι) :
-    (piValueMulEquiv.symm g).ofConv h i = (g i).ofConv h := (rfl)
+    (qg.symm g).ofConv h i = (g i).ofConv h := (rfl)
 
 end Pi
 
@@ -1690,12 +1690,12 @@ tensor-product Hopf algebra antipode formula, and `AlgHom.liftEquiv`.
 
 ## Main definitions
 
-* `TauCeti.AlgHom.baseChangePointsMulEquiv`: the convolution monoid isomorphism between
+* `TauCeti.AlgHom.q1`: the convolution monoid isomorphism between
   `A →ₐ[k] R` and `K ⊗[k] A →ₐ[K] R`. When `A` is a Hopf algebra these are convolution
   groups, so this is automatically an isomorphism of groups.
-* `TauCeti.AlgHom.pointsBaseChange`: base change of base-valued points,
+* `TauCeti.AlgHom.qf`: base change of base-valued points,
   `WithConv (A →ₐ[k] k) →* WithConv (K ⊗[k] A →ₐ[K] K)`, as a convolution monoid homomorphism.
-* `TauCeti.AlgHom.pointsLTensor`: base change of arbitrary points,
+* `TauCeti.AlgHom.qm`: base change of arbitrary points,
   `WithConv (A →ₐ[k] T) →* WithConv (K ⊗[k] A →ₐ[K] K ⊗[k] T)`, `f ↦ K ⊗[k] f`, as a convolution
   monoid homomorphism.
 * `TauCeti.AlgHom.baseChangePointsMulEquiv_inv_apply_tmul` and
@@ -1720,7 +1720,7 @@ variable {k K A R : Type*} [CommSemiring k] [CommSemiring K] [Semiring A]
   [CommSemiring R] [Algebra k K] [_root_.Bialgebra k A] [Algebra K R] [Algebra k R]
   [IsScalarTower k K R]
 
-private lemma liftEquiv_map_mul
+private lemma qw
     (f g : WithConv (A →ₐ[k] R)) :
     AlgHom.liftEquiv k K A R
       (WithConv.ofConv (f * g)) =
@@ -1751,18 +1751,18 @@ private lemma liftEquiv_map_mul
 
 The forward direction sends `f : A →ₐ[k] R` to `s ⊗ a ↦ s • f a`; the inverse restricts a
 `K`-algebra map `K ⊗[k] A →ₐ[K] R` along `a ↦ 1 ⊗ a`. -/
-noncomputable def baseChangePointsMulEquiv :
+noncomputable def q1 :
     WithConv (A →ₐ[k] R) ≃* WithConv (K ⊗[k] A →ₐ[K] R) :=
   { WithConv.congr (AlgHom.liftEquiv k K A R) with
   map_mul' f g := by
     apply WithConv.ext
     ext a
-    simp [liftEquiv_map_mul] }
+    simp [qw] }
 
 /-- The base-change convolution-monoid isomorphism sends `f` to `s ⊗ a ↦ s • f a`. -/
 @[simp]
 lemma baseChangePointsMulEquiv_apply_ofConv (f : WithConv (A →ₐ[k] R)) :
-    (baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := R) f).ofConv =
+    (q1 (k := k) (K := K) (A := A) (R := R) f).ofConv =
       AlgHom.liftEquiv k K A R f.ofConv :=
   rfl
 
@@ -1770,14 +1770,14 @@ lemma baseChangePointsMulEquiv_apply_ofConv (f : WithConv (A →ₐ[k] R)) :
 `A → K ⊗[k] A`. -/
 @[simp]
 lemma baseChangePointsMulEquiv_symm_ofConv (f : WithConv (K ⊗[k] A →ₐ[K] R)) :
-    ((baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := R)).symm f).ofConv =
+    ((q1 (k := k) (K := K) (A := A) (R := R)).symm f).ofConv =
       (AlgHom.liftEquiv k K A R).symm f.ofConv :=
   rfl
 
 /-- The base-change convolution-monoid isomorphism sends `f` to `s ⊗ a ↦ s • f a`. -/
 @[simp]
 lemma baseChangePointsMulEquiv_apply_tmul (f : WithConv (A →ₐ[k] R)) (s : K) (a : A) :
-    baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := R) f (s ⊗ₜ[k] a) =
+    q1 (k := k) (K := K) (A := A) (R := R) f (s ⊗ₜ[k] a) =
       s • f.ofConv a :=
   rfl
 
@@ -1785,7 +1785,7 @@ lemma baseChangePointsMulEquiv_apply_tmul (f : WithConv (A →ₐ[k] R)) (s : K)
 `a ↦ 1 ⊗ a`. -/
 @[simp]
 lemma baseChangePointsMulEquiv_symm_apply (f : WithConv (K ⊗[k] A →ₐ[K] R)) (a : A) :
-    ((baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := R)).symm f).ofConv a =
+    ((q1 (k := k) (K := K) (A := A) (R := R)).symm f).ofConv a =
       f.ofConv (1 ⊗ₜ[k] a) :=
   rfl
 
@@ -1806,33 +1806,33 @@ variable {k A : Type*} (K : Type*) [CommSemiring k] [CommSemiring K] [Semiring A
 
 /-- Base change of base-valued points along `k → K`: a point `f : A →ₐ[k] k` of a bialgebra gives
 the point `s ⊗ a ↦ s * f a` of `K ⊗[k] A` over `K`. It is a monoid homomorphism for convolution,
-the composite of `AlgHom.mapValue (Algebra.ofId k K)` with `AlgHom.baseChangePointsMulEquiv`. -/
-noncomputable def pointsBaseChange : WithConv (A →ₐ[k] k) →* WithConv (K ⊗[k] A →ₐ[K] K) :=
-  (baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := K)).toMonoidHom.comp
-    (AlgHom.mapValue (Algebra.ofId k K))
+the composite of `AlgHom.q8 (Algebra.ofId k K)` with `AlgHom.q1`. -/
+noncomputable def qf : WithConv (A →ₐ[k] k) →* WithConv (K ⊗[k] A →ₐ[K] K) :=
+  (q1 (k := k) (K := K) (A := A) (R := K)).toMonoidHom.comp
+    (AlgHom.q8 (Algebra.ofId k K))
 
 /-- The base change of a point `f` sends `s ⊗ a` to `s * f a`. -/
 @[simp]
 lemma pointsBaseChange_apply_tmul (f : WithConv (A →ₐ[k] k)) (s : K) (a : A) :
-    pointsBaseChange K f (s ⊗ₜ[k] a) = s * algebraMap k K (f.ofConv a) := by
-  simp [pointsBaseChange, smul_eq_mul]
+    qf K f (s ⊗ₜ[k] a) = s * algebraMap k K (f.ofConv a) := by
+  simp [qf, smul_eq_mul]
 
 variable {T : Type*} [CommSemiring T] [Algebra k T]
 
 /-- Base change of points along `k → K`: a point `f : A →ₐ[k] T` of a bialgebra gives the point
 `K ⊗[k] f : K ⊗[k] A →ₐ[K] K ⊗[k] T`, `s ⊗ a ↦ s ⊗ f a`, of the base change. It is a monoid
-homomorphism for convolution, the composite of `AlgHom.mapValue` along `T → K ⊗[k] T` with
-`AlgHom.baseChangePointsMulEquiv`. -/
-noncomputable def pointsLTensor : WithConv (A →ₐ[k] T) →* WithConv (K ⊗[k] A →ₐ[K] K ⊗[k] T) :=
-  (baseChangePointsMulEquiv (k := k) (K := K) (A := A) (R := K ⊗[k] T)).toMonoidHom.comp
-    (AlgHom.mapValue Algebra.TensorProduct.includeRight)
+homomorphism for convolution, the composite of `AlgHom.q8` along `T → K ⊗[k] T` with
+`AlgHom.q1`. -/
+noncomputable def qm : WithConv (A →ₐ[k] T) →* WithConv (K ⊗[k] A →ₐ[K] K ⊗[k] T) :=
+  (q1 (k := k) (K := K) (A := A) (R := K ⊗[k] T)).toMonoidHom.comp
+    (AlgHom.q8 Algebra.TensorProduct.includeRight)
 
 /-- The base change of a point `f` is the algebra map `K ⊗[k] f`. -/
 @[simp]
 lemma ofConv_pointsLTensor (f : WithConv (A →ₐ[k] T)) :
-    (pointsLTensor K f).ofConv = Algebra.TensorProduct.lTensor K f.ofConv := by
+    (qm K f).ofConv = Algebra.TensorProduct.lTensor K f.ofConv := by
   ext a
-  simp [pointsLTensor]
+  simp [qm]
 
 end AlgHom
 
@@ -1868,7 +1868,7 @@ group schemes. It is the input which turns a Drinfeld point of exact order `n` i
 
 ## Main results
 
-* `TauCeti.AlgHom.convPow_finrank_eq_one`: when `H` is free over `R`, every point
+* `TauCeti.AlgHom.qq`: when `H` is free over `R`, every point
   is killed by `Module.finrank R H`.
 * `TauCeti.AlgHom.convPow_eq_one_of_rankAtStalk`: when `H` is finite flat over `R` and its
   rank at every prime is `n`, every point is killed by `n`.
@@ -1912,7 +1912,7 @@ noncomputable local instance convTensorAlgebra :
 
 
 /-- The structure map of `convTensorAlgebra` is post-composition with the left inclusion. -/
-private theorem algebraMap_convTensor (f : WithConv (H →ₗ[R] H)) :
+private theorem qa (f : WithConv (H →ₗ[R] H)) :
     algebraMap (WithConv (H →ₗ[R] H)) (WithConv (H →ₗ[R] H ⊗[R] H)) f =
       (IsScalarTower.toAlgHom R H (H ⊗[R] H)).convPostcomp (C := H) f :=
   rfl
@@ -1924,33 +1924,33 @@ private noncomputable def convTensorBasis {ι : Type*} [Finite ι] (b : Module.B
   .ofEquivFun
     { (Algebra.TensorProduct.basis H b).convCoordEquiv R H with
       map_smul' := fun f φ => funext fun i => by
-        simpa [Algebra.smul_def, algebraMap_convTensor] using
+        simpa [Algebra.smul_def, qa] using
           (Algebra.TensorProduct.basis H b).convCoordEquiv_convPostcomp_mul f φ i }
 
 /-- Post-composition with the shear automorphism `a ⊗ b ↦ (a ⊗ 1) Δ b` of `H ⊗[R] H`, as an
 automorphism of the convolution algebra of `H → H ⊗[R] H` over that of `H → H`. -/
 private noncomputable def convTensorShear :
     WithConv (H →ₗ[R] H ⊗[R] H) ≃ₐ[WithConv (H →ₗ[R] H)] WithConv (H →ₗ[R] H ⊗[R] H) where
-  toFun := (HopfAlgebra.tensorShearMulRight (R := R) (H := H) :
+  toFun := (HopfAlgebra.q7 (R := R) (H := H) :
     H ⊗[R] H →ₐ[R] H ⊗[R] H).convPostcomp (C := H)
   invFun :=
-    (HopfAlgebra.tensorShearMulRight (R := R) (H := H)).symm.toAlgHom.convPostcomp (C := H)
+    (HopfAlgebra.q7 (R := R) (H := H)).symm.toAlgHom.convPostcomp (C := H)
   left_inv φ := by ext; simp
   right_inv φ := by ext; simp
   map_mul' := map_mul _
   map_add' := map_add _
   commutes' f := by
     ext c
-    simp [algebraMap_convTensor, Algebra.TensorProduct.algebraMap_apply]
+    simp [qa, Algebra.TensorProduct.algebraMap_apply]
 
 /-- The shear sends the right tensor inclusion to the comultiplication, which is the convolution
 product of the two tensor inclusions. -/
-private theorem convTensorShear_includeRight :
+private theorem qh :
     convTensorShear (toConv (Algebra.TensorProduct.includeRight : H →ₐ[R] H ⊗[R] H).toLinearMap) =
       algebraMap (WithConv (H →ₗ[R] H)) (WithConv (H →ₗ[R] H ⊗[R] H))
           (toConv _root_.LinearMap.id) *
         toConv (Algebra.TensorProduct.includeRight : H →ₐ[R] H ⊗[R] H).toLinearMap := by
-  have hτ : (HopfAlgebra.tensorShearMulRight (R := R) (H := H) :
+  have hτ : (HopfAlgebra.q7 (R := R) (H := H) :
       H ⊗[R] H →ₐ[R] H ⊗[R] H).toLinearMap ∘ₗ
         (Algebra.TensorProduct.includeRight : H →ₐ[R] H ⊗[R] H).toLinearMap =
       CoalgebraStruct.comul := by
@@ -1961,38 +1961,38 @@ private theorem convTensorShear_includeRight :
     ext a
     simp [Algebra.TensorProduct.algebraMap_apply]
   apply ofConv_injective
-  simpa only [convTensorShear, algebraMap_convTensor, AlgEquiv.coe_mk, Equiv.coe_fn_mk,
+  simpa only [convTensorShear, qa, AlgEquiv.coe_mk, Equiv.coe_fn_mk,
     _root_.LinearMap.convMul_def, ofConv_toConv,
     _root_.AlgHom.convPostcomp_apply_ofConv, hτ, hι] using
     congrArg ofConv (Coalgebra.comul_eq_convMul_includeLeft_includeRight (R := R) (C := H))
 
 omit [Coalgebra.IsCocomm R H] in
 /-- The right tensor inclusion is a convolution unit, being an algebra-homomorphism point. -/
-private theorem isUnit_includeRight :
+private theorem qu :
     IsUnit (toConv (Algebra.TensorProduct.includeRight : H →ₐ[R] H ⊗[R] H).toLinearMap) := by
-  let toLinear : WithConv (H →ₐ[R] H ⊗[R] H) →* WithConv (H →ₗ[R] H ⊗[R] H) :=
+  let z1 : WithConv (H →ₐ[R] H ⊗[R] H) →* WithConv (H →ₗ[R] H ⊗[R] H) :=
     { toFun f := toConv f.ofConv.toLinearMap
       map_one' := _root_.AlgHom.toLinearMap_convOne
       map_mul' := _root_.AlgHom.toLinearMap_convMul }
-  exact (Group.isUnit (toConv Algebra.TensorProduct.includeRight)).map toLinear
+  exact (Group.isUnit (toConv Algebra.TensorProduct.includeRight)).map z1
 
 /-- The convolution power of the identity of a free Hopf algebra by its rank is the unit. -/
-private theorem convPow_id_eq_one [Module.Free R H] [Module.Finite R H] :
+private theorem qx [Module.Free R H] [Module.Finite R H] :
     toConv (_root_.LinearMap.id : H →ₗ[R] H) ^ Module.finrank R H = 1 := by
   obtain _ | _ := subsingleton_or_nontrivial R
   · have : Subsingleton H := Module.subsingleton R H
     exact Subsingleton.elim _ _
-  have hnorm := Algebra.norm_eq_of_algEquiv convTensorShear
+  have z1 := Algebra.norm_eq_of_algEquiv convTensorShear
     (toConv (Algebra.TensorProduct.includeRight : H →ₐ[R] H ⊗[R] H).toLinearMap)
-  rw [convTensorShear_includeRight, map_mul,
+  rw [qh, map_mul,
     Algebra.norm_algebraMap_of_basis (convTensorBasis (Module.Free.chooseBasis R H)),
-    ((isUnit_includeRight (R := R) (H := H)).map
-      (Algebra.norm (WithConv (H →ₗ[R] H)))).mul_eq_right] at hnorm
+    ((qu (R := R) (H := H)).map
+      (Algebra.norm (WithConv (H →ₗ[R] H)))).mul_eq_right] at z1
   rwa [Module.finrank_eq_card_chooseBasisIndex]
 
 /-- **Deligne's theorem, free case.** Every point of a commutative and cocommutative Hopf algebra
 which is free of rank `n` over `R` is killed by `n`. -/
-theorem convPow_finrank_eq_one [Module.Free R H] {A : Type*}
+theorem qq [Module.Free R H] {A : Type*}
     [CommSemiring A] [Algebra R A] (x : WithConv (H →ₐ[R] A)) :
     x ^ Module.finrank R H = 1 := by
   obtain _ | _ := subsingleton_or_nontrivial R
@@ -2006,20 +2006,20 @@ theorem convPow_finrank_eq_one [Module.Free R H] {A : Type*}
     apply _root_.AlgHom.toLinearMap_injective
     apply toConv_injective
     rw [_root_.AlgHom.toLinearMap_convPow, _root_.AlgHom.toLinearMap_convOne]
-    exact convPow_id_eq_one
-  have hx : x = AlgHom.mapValue x.ofConv (toConv (_root_.AlgHom.id R H)) := by simp
+    exact qx
+  have hx : x = AlgHom.q8 x.ofConv (toConv (_root_.AlgHom.id R H)) := by simp
   rw [hx, ← map_pow, hid, map_one]
 
 end Free
 
 /-- If `H` becomes free after base change to `S`, then every point of `H` with values in an
 `S`-algebra is killed by the rank of `S ⊗[R] H` over `S`. -/
-private theorem convPow_eq_one_of_baseChange {S : Type*} [CommRing S] [Algebra R S]
+private theorem qi {S : Type*} [CommRing S] [Algebra R S]
     [Module.Free S (S ⊗[R] H)] {A : Type*} [CommSemiring A]
     [Algebra S A] [Algebra R A] [IsScalarTower R S A] (x : WithConv (H →ₐ[R] A)) :
     x ^ Module.finrank S (S ⊗[R] H) = 1 := by
-  let e := baseChangePointsMulEquiv (k := R) (K := S) (A := H) (R := A)
-  rw [← e.symm_apply_apply x, ← map_pow, convPow_finrank_eq_one, map_one]
+  let e := q1 (k := R) (K := S) (A := H) (R := A)
+  rw [← e.symm_apply_apply x, ← map_pow, qq, map_one]
 
 /-- **Deligne's theorem.** Every point of a commutative and cocommutative Hopf algebra which is
 finite flat of constant stalk rank `n` over `R` is killed by `n`. -/
@@ -2039,16 +2039,16 @@ theorem convPow_eq_one_of_rankAtStalk [Module.Finite R H] [Module.Flat R H] {n :
       (P := Localization.AtPrime P ⊗[R] H)
     have hP := hn ⟨P, inferInstance⟩
     rw [Module.rankAtStalk_eq_finrank_tensorProduct] at hP
-    have hj := convPow_eq_one_of_baseChange (S := Localization.AtPrime P) (toConv j)
+    have hj := qi (S := Localization.AtPrime P) (toConv j)
     rw [hP] at hj
-    have key : AlgHom.mapValue j (toConv (_root_.AlgHom.id R H) ^ n) = 1 := by
+    have key : AlgHom.q8 j (toConv (_root_.AlgHom.id R H) ^ n) = 1 := by
       rw [map_pow]
       simpa using hj
     have := congrArg (fun y => y.ofConv h) key
     simp only [AlgHom.mapValue_apply, ofConv_toConv, _root_.AlgHom.comp_apply,
       _root_.AlgHom.convOne_apply, j, Algebra.TensorProduct.includeRight_apply] at this
     simp [this, Algebra.algebraMap_eq_smul_one, Algebra.TensorProduct.one_def]
-  have hx : x = AlgHom.mapValue x.ofConv (toConv (_root_.AlgHom.id R H)) := by simp
+  have hx : x = AlgHom.q8 x.ofConv (toConv (_root_.AlgHom.id R H)) := by simp
   rw [hx, ← map_pow, hid, map_one]
 
 end TauCeti.AlgHom
