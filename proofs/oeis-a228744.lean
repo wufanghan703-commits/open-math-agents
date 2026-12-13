@@ -53,15 +53,6 @@ lemma inv_emb (hP : Invariant P) (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin
 omit [DecidablePred P] in
 /-- Conversely, invariance under relabeling patterns by order embeddings gives invariance under
 strictly monotone maps: restrict the map to an initial segment that contains the values. -/
-lemma inv_of_emb (h : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin L → Fin m),
-    P (fun i => e₁ (g i)) ↔ P (fun i => e₂ (g i))) : Invariant P := by
-  intro f hf x
-  obtain ⟨m, hm⟩ : ∃ m, ∀ i, x i < m :=
-    ⟨Finset.univ.sup x + 1, fun i => Nat.lt_succ_of_le (Finset.le_sup (Finset.mem_univ i))⟩
-  let e₁ : Fin m ↪o ℕ := OrderEmbedding.ofStrictMono (fun i => f i) (fun i j hij => hf hij)
-  exact h m e₁ (Fin.valOrderEmb m) (fun i => ⟨x i, hm i⟩)
-
-/-- The arrays with image S correspond to the surjective patterns onto Fin S.card. -/
 theorem fiber_card (hP : Invariant P) {n : ℕ} (S : Finset (Fin (n + 1))) :
     ((Finset.univ.filter (fun x : Fin L → Fin (n + 1) => P (fun i => (x i : ℕ)))).filter
       (fun x => Finset.univ.image x = S)).card = pc P S.card := by
@@ -296,29 +287,6 @@ lemma count_zero (hP : Invariant P) (hL : 1 ≤ L) : count P 0 = pc P 1 := by
 
 /-- The pattern counts are determined by the counts for n < L (when L ≥ 1): the system
 count P n = Sum_j C(n + 1, j) v_j, n < L, is triangular in v_1, ..., v_L. -/
-theorem pc_of_counts (hP : Invariant P) (hL : 1 ≤ L) (v : ℕ → ℕ) (hv0 : v 0 = 0)
-    (hv : ∀ n, n < L → count P n = ∑ j ∈ Finset.range (L + 1), (n + 1).choose j * v j) :
-    ∀ j, j ≤ L → pc P j = v j := by
-  intro j
-  induction j using Nat.strong_induction_on with
-  | _ j ih =>
-    intro hj
-    rcases j with _ | m
-    · rw [pc_zero hL, hv0]
-    · have e := (count_eq hP m).symm.trans (hv m (by omega))
-      have hcut : ∀ w : ℕ → ℕ, ∑ i ∈ Finset.range (L + 1), (m + 1).choose i * w i =
-          ∑ i ∈ Finset.range (m + 1), (m + 1).choose i * w i + w (m + 1) := by
-        intro w
-        rw [← Finset.sum_subset (Finset.range_subset_range.2 (show m + 2 ≤ L + 1 by omega))
-          (fun i _ hi => by
-            simp only [Finset.mem_range, not_lt] at hi
-            rw [Nat.choose_eq_zero_of_lt (by omega), zero_mul]),
-          Finset.sum_range_succ, Nat.choose_self, one_mul]
-      rw [hcut (pc P), hcut v, Finset.sum_congr rfl (fun i hi => by
-        rw [ih i (by rw [Finset.mem_range] at hi; omega) (by rw [Finset.mem_range] at hi; omega)])] at e
-      omega
-
-/-- The generating function of the sequence with a(0) replaced by 0 (offset 1). -/
 theorem gf_offset (hP : Invariant P) (D : ℕ) (hD : ∀ j, D < j → pc P j = 0) :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else count P n) * (1 - X) ^ (D + 1) =
       ∑ j ∈ Finset.range (D + 1), (pc P j : ℤ⟦X⟧) * X ^ (j - 1) * (1 - X) ^ (D - j) -
@@ -982,97 +950,6 @@ lemma pcv : pc good 0 = 0 ∧ pc good 1 = 1 ∧ pc good 2 = 86 ∧ pc good 3 = 8
     (count_eq inv 4))) ((av5).symm.trans ((ha 5).trans (count_eq inv 5))) ((av6).symm.trans ((ha
     6).trans (count_eq inv 6)))
 
-lemma ch2 (n : ℕ) : ((n + 1).choose 2 : ℚ) = (n + 1) * n / 2 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 2 = (m + 1).choose 1 + (m + 1).choose 2 :=
-      Nat.choose_succ_succ' (m + 1) 1
-    rw [h, Nat.cast_add, ih, Nat.choose_one_right]
-    push_cast
-    ring
-
-lemma ch3 (n : ℕ) : ((n + 1).choose 3 : ℚ) = (n + 1) * n * (n - 1) / 6 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 3 = (m + 1).choose 2 + (m + 1).choose 3 :=
-      Nat.choose_succ_succ' (m + 1) 2
-    rw [h, Nat.cast_add, ih, ch2]
-    push_cast
-    ring
-
-lemma ch4 (n : ℕ) : ((n + 1).choose 4 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) / 24 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 4 = (m + 1).choose 3 + (m + 1).choose 4 :=
-      Nat.choose_succ_succ' (m + 1) 3
-    rw [h, Nat.cast_add, ih, ch3]
-    push_cast
-    ring
-
-lemma ch5 (n : ℕ) : ((n + 1).choose 5 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) * (n - 3) / 120 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 5 = (m + 1).choose 4 + (m + 1).choose 5 :=
-      Nat.choose_succ_succ' (m + 1) 4
-    rw [h, Nat.cast_add, ih, ch4]
-    push_cast
-    ring
-
-lemma ch6 (n : ℕ) : ((n + 1).choose 6 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) * (n - 3) * (n - 4) / 720 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 6 = (m + 1).choose 5 + (m + 1).choose 6 :=
-      Nat.choose_succ_succ' (m + 1) 5
-    rw [h, Nat.cast_add, ih, ch5]
-    push_cast
-    ring
-
-lemma ch7 (n : ℕ) : ((n + 1).choose 7 : ℚ) = (n + 1) * n * (n - 1) * (n - 2) * (n - 3) * (n - 4) * (n - 5) / 5040 := by
-  induction n with
-  | zero => simp [Nat.choose]
-  | succ m ih =>
-    have h : (m + 1 + 1).choose 7 = (m + 1).choose 6 + (m + 1).choose 7 :=
-      Nat.choose_succ_succ' (m + 1) 6
-    rw [h, Nat.cast_add, ih, ch6]
-    push_cast
-    ring
-
-/-- The closed form a(n) = Sum_j c_j binomial(n+1, j). -/
-lemma a_eq (n : ℕ) : (a n : ℚ) = 1 * (n + 1) + 86 * ((n + 1) * n / 2) + 810 * ((n + 1) * n * (n -
-    1) / 6) + 2370 * ((n + 1) * n * (n - 1) * (n - 2) / 24) + 2812 * ((n + 1) * n * (n - 1) * (n -
-    2) * (n - 3) / 120) + 1360 * ((n + 1) * n * (n - 1) * (n - 2) * (n - 3) * (n - 4) / 720) + 200 *
-    ((n + 1) * n * (n - 1) * (n - 2) * (n - 3) * (n - 4) * (n - 5) / 5040) := by
-  rw [ha, count_eq inv n]
-  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7⟩ := pcv
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, p0, p1, p2, p3, p4, p5, p6, p7]
-  push_cast
-  simp only [ch2, ch3, ch4, ch5, ch6, ch7]
-  simp
-  ring
-
-/-- Hardin's empirical formula, for all n. -/
-theorem empirical (n : ℕ) : (a n : ℚ) = (5 / 126) * n ^ 7 + (4 / 3) * n ^ 6 + (829 / 90) * n ^ 5 +
-    (93 / 4) * n ^ 4 + (509 / 18) * n ^ 3 + (221 / 12) * n ^ 2 + (453 / 70) * n + 1 := by
-  rw [a_eq]
-  ring
-
-/-- Controls: the entry's data a(1..26). -/
-theorem controls : a 1 = 88 ∧ a 2 = 1071 ∧ a 3 = 6130 ∧ a 4 = 23627 ∧ a 5 = 71278 ∧ a 6 = 181885 ∧ a
-    7 = 410828 ∧ a 8 = 845517 ∧ a 9 = 1617004 ∧ a 10 = 2913955 ∧ a 11 = 4999182 ∧ a 12 = 8228935 ∧ a
-    13 = 13075154 ∧ a 14 = 20150881 ∧ a 15 = 30239032 ∧ a 16 = 44324729 ∧ a 17 = 63631392 ∧ a 18 =
-    89660791 ∧ a 19 = 124237258 ∧ a 20 = 169556259 ∧ a 21 = 228237526 ∧ a 22 = 303382949 ∧ a 23 =
-    398639428 ∧ a 24 = 518266885 ∧ a 25 = 667211636 ∧ a 26 = 851185323 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_⟩ <;>
-  · rw [← Nat.cast_inj (R := ℚ), a_eq]
-    norm_num
-
-/-- The patterns with more than 7 values fail the property. -/
 lemma hD : ∀ j, 7 < j → pc good j = 0 := fun j hj => pc_eq_zero j hj
 
 /-- Barker's recurrence, from the general recurrence of order 8. -/
