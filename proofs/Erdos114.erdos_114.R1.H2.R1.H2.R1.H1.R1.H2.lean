@@ -376,34 +376,6 @@ theorem realSlice_iterated_derivative (p : ℂ[X]) (u : ℂ) (h : ℝ) (k : ℕ)
 
 /-- The actual cubic left by differentiating a real slice `n-3` times.
 No numerical surrogate for its coefficients is used. -/
-def sliceCubic (p : ℂ[X]) (u : ℂ) (h : ℝ) : Cubic ℝ :=
-  let S := derivative^[p.natDegree - 3] (realSlice p u h)
-  ⟨S.coeff 3, S.coeff 2, S.coeff 1, S.coeff 0⟩
-
-theorem sliceCubic_toPoly (p : ℂ[X]) (u : ℂ) (h : ℝ) (hn : 3 ≤ p.natDegree) :
-    (sliceCubic p u h).toPoly = derivative^[p.natDegree - 3] (realSlice p u h) := by
-  have hdeg : (derivative^[p.natDegree - 3] (realSlice p u h)).natDegree ≤ 3 := by
-    have hi := natDegree_iterate_derivative (realSlice p u h) (p.natDegree - 3)
-    have hs := realSlice_natDegree_le p u h
-    omega
-  ext j
-  by_cases hj : j ≤ 3
-  · interval_cases j <;> simp [sliceCubic]
-  · rw [Cubic.coeff_eq_zero (by omega), coeff_eq_zero_of_natDegree_lt (by omega)]
-
-theorem sliceCubic_discr_neg_intersection_bound (p : ℂ[X]) (θ h : ℝ)
-    (hn : 3 ≤ p.natDegree)
-    (hs : realSlice p (Complex.exp ((θ : ℂ) * Complex.I)) h ≠ 0)
-    (hd : (sliceCubic p (Complex.exp ((θ : ℂ) * Complex.I)) h).discr  <  0) :
-    curveIntersectionCount {z : ℂ | (p.eval z).im = 0} θ h ≤ (p.natDegree - 2 : ℕ) := by
-  have hh := intersection_count_le_of_cubic_derivative p θ h (p.natDegree - 3)
-    (sliceCubic p (Complex.exp ((θ : ℂ) * Complex.I)) h) hs
-    (sliceCubic_toPoly p _ h hn).symm hd
-  have heq : p.natDegree - 3 + 1 = p.natDegree - 2 := by omega
-  simpa only [heq] using hh
-
-/-- The manuscript's expanded discriminant identity is an exact real
-polynomial identity, including degenerate coefficient configurations. -/
 theorem cubic_slice_discriminant_identity (X₀ Y j₀ j₁ c h : ℝ)
     (hunit : X₀ ^ 2 + Y ^ 2 = 1) :
     (Cubic.mk Y (3 * h * X₀) (j₁ - 3 * h ^ 2 * Y)
@@ -498,10 +470,6 @@ theorem imaginaryPart_C_ofReal_mul (L : ℝ) (p : ℂ[X]) :
     imaginaryPart (C (L : ℂ) * p) = C L * imaginaryPart p := by
   ext j
   simp [coeff_C_mul, Complex.mul_im]
-
-def sampledLineDeficit (G : ℂ[X]) (k : ℕ) (ψ : ℝ) : ℝ≥0∞ :=
-  (2 : ℝ≥0∞)⁻¹ * ∫⁻ θ in Icc (0 : ℝ) Real.pi, ∫⁻ h : ℝ,
-    (G.natDegree : ℝ≥0∞)-polynomialAngularCount G (ψ-(k : ℝ)*θ) θ h
 
 theorem angular_count_eq_slice_root_count (G : ℂ[X]) (φ θ h : ℝ)
     (hs : realSlice (affineLinePolynomial G 0 (Complex.exp ((φ : ℂ)*Complex.I)))
@@ -607,7 +575,6 @@ namespace EHP
 noncomputable section
 open Polynomial MeasureTheory Filter Set Complex Finset
 open scoped Topology ENNReal NNReal
-def IsCentered (p : ℂ[X]) : Prop := p.coeff (p.natDegree-1)=0
 def monicIteratedDerivative (F : ℂ[X]) (k : ℕ) : ℂ[X] :=
   C (F.natDegree.descFactorial k : ℂ)⁻¹ * derivative^[k] F
 
@@ -626,25 +593,6 @@ theorem monicIteratedDerivative_natDegree (F : ℂ[X]) (hF : F.Monic)
   apply natDegree_eq_of_le_of_coeff_ne_zero (natDegree_iterate_derivative F k)
   rw [iterated_derivative_top_coeff F hF k hk]
   exact hc
-
-theorem monicIteratedDerivative_monic (F : ℂ[X]) (hF : F.Monic)
-    (k : ℕ) (hk : k ≤ F.natDegree) : (monicIteratedDerivative F k).Monic := by
-  have hc : (F.natDegree.descFactorial k : ℂ) ≠ 0 := by
-    exact_mod_cast (Nat.descFactorial_pos.mpr hk).ne'
-  change (monicIteratedDerivative F k).leadingCoeff = 1
-  rw [← coeff_natDegree, monicIteratedDerivative_natDegree F hF k hk,
-    monicIteratedDerivative, coeff_C_mul, iterated_derivative_top_coeff F hF k hk,
-    inv_mul_cancel₀ hc]
-
-theorem monicIteratedDerivative_centered (F : ℂ[X]) (hF : F.Monic)
-    (hcenter : IsCentered F) (k : ℕ) (hk : k  <  F.natDegree) :
-    IsCentered (monicIteratedDerivative F k) := by
-  change (monicIteratedDerivative F k).coeff ((monicIteratedDerivative F k).natDegree-1) = 0
-  rw [monicIteratedDerivative_natDegree F hF k hk.le,
-    monicIteratedDerivative, coeff_C_mul, coeff_iterate_derivative,
-    show F.natDegree-k-1+k = F.natDegree-1 by omega]
-  change F.coeff (F.natDegree-1) = 0 at hcenter
-  rw [hcenter, smul_zero, mul_zero]
 
 theorem monicIteratedDerivative_identity (F : ℂ[X]) (k : ℕ) (hk : k ≤ F.natDegree) :
     derivative^[k] F = C (F.natDegree.descFactorial k : ℂ)*monicIteratedDerivative F k := by
