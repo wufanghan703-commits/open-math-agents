@@ -128,20 +128,9 @@ open scoped Topology
 
 namespace Erdos1132
 
-def cayley (x h : ℝ) (w : ℂ) : ℂ := x + h * I * (1 + w) / (1 - w)
-
 def zq128 (t : ℝ) : ℂ := ((t : ℂ) - I) / ((t : ℂ) + I)
 
-theorem zq141 (x h : ℝ) : cayley x h 0 = (x : ℂ) + h * I := by
-  simp [cayley]
-
 theorem zq22 (t : ℝ) : (t : ℂ) + I ≠ 0 := by
-  intro he
-  have := congrArg Complex.im he
-  norm_num at this
-
-theorem zq77 (t : ℝ) : zq128 t ≠ 1 := by
-  rw [zq128, ne_eq, div_eq_one_iff_eq (zq22 t)]
   intro he
   have := congrArg Complex.im he
   norm_num at this
@@ -153,46 +142,10 @@ theorem zq94 (t : ℝ) : ‖zq128 t‖ = 1 := by
     simp [sub_eq_add_neg]
   rw [hn, div_self (norm_ne_zero_iff.mpr (zq22 t))]
 
-theorem zq84 (x h t : ℝ) :
-    cayley x h (zq128 t) = ((x + h * t : ℝ) : ℂ) := by
-  unfold cayley zq128
-  push_cast
-  field_simp [zq22 t]
-  ring
-
-theorem zq144 (x h : ℝ) {w : ℂ} :
-    (cayley x h w).im = h * (1 - ‖w‖ ^ 2) / normSq (1 - w) := by
-  simp [cayley, div_im, normSq_apply, Complex.sq_norm]
-  ring
-
-theorem zq129 (x : ℝ) {h : ℝ} (hh : 0 < h) {w : ℂ} (hw : ‖w‖ < 1) :
-    0 < (cayley x h w).im := by
-  rw [zq144]
-  have hn : 0 < 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
-  have hw1 : 1 - w ≠ 0 := by
-    intro he
-    have : w = 1 := (sub_eq_zero.mp he).symm
-    simp [this] at hw
-  exact div_pos (mul_pos hh hn) (normSq_pos.mpr hw1)
-
-theorem zq104 (x h : ℝ) {w : ℂ} (hw : w ≠ 1) :
-    AnalyticAt ℂ (cayley x h) w := by
-  unfold cayley
-  fun_prop (disch := exact sub_ne_zero.mpr hw.symm)
-
 theorem zq41 : Continuous zq128 := by
   unfold zq128
   exact (continuous_ofReal.sub continuous_const).div
     (continuous_ofReal.add continuous_const) zq22
-
-theorem zq72 (x h t : ℝ) {r : ℕ → ℝ}
-    (hr : Tendsto r atTop (𝓝 1)) :
-    Tendsto (fun n => cayley x h ((r n : ℂ) * zq128 t)) atTop
-      (𝓝 ((x + h * t : ℝ) : ℂ)) := by
-  have hc := (zq104 x h (zq77 t)).continuousAt
-  have ht : Tendsto (fun n => (r n : ℂ) * zq128 t) atTop
-      (𝓝 (zq128 t)) := by simpa using (continuous_ofReal.tendsto 1 |>.comp hr).mul_const (zq128 t)
-  simpa only [zq84, Function.comp_def] using hc.tendsto.comp ht
 
 def zq140 (t : ℝ) : ℝ := 2 * Real.arctan t + Real.pi
 
@@ -342,10 +295,6 @@ def signedMass (i : Fin n) : ℝ := X.weight i / X.totalWeight
 theorem weight_ne_zero (i : Fin n) : X.weight i ≠ 0 :=
   Lagrange.nodalWeight_ne_zero X.injective.injOn (mem_univ i)
 
-theorem weight_eq_derivative (i : Fin n) :
-    X.weight i = ((X.nodePolynomial.derivative).eval (X.point i))⁻¹ :=
-  Lagrange.nodalWeight_eq_eval_derivative_nodal (mem_univ i)
-
 theorem totalWeight_pos (hn : 0 < n) : 0 < X.totalWeight := by
   apply sum_pos'
   · intro i _
@@ -364,28 +313,6 @@ theorem abs_signedMass (hn : 0 < n) (i : Fin n) :
     |X.signedMass i| = X.mass i := by
   rw [signedMass, mass, abs_div, abs_of_pos (X.totalWeight_pos hn)]
 
-theorem cardinal_at_node (i j : Fin n) :
-    (X.cardinal i).eval (X.point j) = if i = j then 1 else 0 := by
-  by_cases h : i = j
-  · subst j
-    simp [cardinal, Lagrange.eval_basis_self X.injective.injOn]
-  · simp [cardinal, h, Lagrange.eval_basis_of_ne h]
-
-theorem lebesgue_at_node (j : Fin n) : X.lebesgue (X.point j) = 1 := by
-  simp only [lebesgue, X.cardinal_at_node, apply_ite abs, abs_one, abs_zero]
-  simp
-
-theorem lebesgue_nonneg (x : ℝ) : 0 ≤ X.lebesgue x :=
-  sum_nonneg fun _ _ => abs_nonneg _
-
-theorem continuous_lebesgue : Continuous X.lebesgue := by
-  unfold lebesgue
-  fun_prop
-
-theorem measurable_lebesgue : Measurable X.lebesgue :=
-  X.continuous_lebesgue.measurable
-
-/-- The signed barycentric weights annihilate polynomials of degree below `n - 1`. -/
 theorem weight_cancellation {p : ℝ[X]} (hp : p.degree < (n - 1 : ℕ)) :
     ∑ i, X.weight i * p.eval (X.point i) = 0 := by
   have hpn : p.degree < (n : ℕ) :=
@@ -450,30 +377,6 @@ variable {n : ℕ} (μ : AtomicProbability n)
 def cauchy (z : ℂ) : ℂ := ∑ i, (μ.mass i : ℂ) / (z - μ.point i)
 
 def boundary (x : ℝ) : ℝ := ∑ i, μ.mass i / (x - μ.point i)
-
-def gamma (h x : ℝ) : ℝ := ∑ i, μ.mass i * h / ((x - μ.point i) ^ 2 + h ^ 2)
-
-theorem exists_mass_pos : ∃ i, 0 < μ.mass i := by
-  by_contra! h
-  have hs := sum_nonpos (s := univ) (fun i _ => h i)
-  rw [μ.sum_mass] at hs
-  norm_num at hs
-
-theorem gamma_pos {h : ℝ} (hh : 0 < h) (x : ℝ) : 0 < μ.gamma h x := by
-  obtain ⟨i, hi⟩ := μ.exists_mass_pos
-  refine sum_pos' (fun j _ => div_nonneg (mul_nonneg (μ.mass_nonneg j) hh.le)
-    (by positivity)) ⟨i, mem_univ _, ?_⟩
-  exact div_pos (mul_pos hi hh) (by positivity)
-
-theorem cauchy_ofReal (x : ℝ) : μ.cauchy x = (μ.boundary x : ℂ) := by
-  simp [cauchy, boundary]
-
-theorem neg_im_cauchy (h x : ℝ) :
-    -(μ.cauchy ((x : ℂ) + h * Complex.I)).im = μ.gamma h x := by
-  simp only [cauchy, Complex.im_sum, ← sum_neg_distrib, gamma]
-  apply sum_congr rfl
-  intro i _
-  simp [Complex.div_im, Complex.normSq_apply, pow_two]
 
 theorem gamma_lower {h x : ℝ} (hh : 0 < h)
     (hx : x ∈ Set.Icc (-1) 1) (hs : ∀ i, μ.point i ∈ Set.Icc (-1) 1) :
@@ -607,10 +510,6 @@ theorem zq44 {a b : ℝ} (hab : a < b) {z : ℂ} (hz : z.im < 0) :
     linarith
   exact div_pos (mul_pos_of_neg_of_neg (sub_neg.mpr hab) hz) (normSq_pos.mpr hzb)
 
-theorem zq21 (a b : ℝ) (z : ℂ) : |zq111 a b z| ≤ 1 := by
-  rw [zq111, abs_div, abs_of_pos Real.pi_pos]
-  exact (div_le_one Real.pi_pos).mpr (abs_arg_le_pi _)
-
 theorem zq3 {F : ℂ → ℂ} {z : ℂ} {a b : ℝ}
     (hab : a < b) (hF : AnalyticAt ℂ F z) (hi : (F z).im < 0) :
     HarmonicAt (fun w => zq111 a b (F w)) z := by
@@ -662,16 +561,6 @@ namespace AtomicProbability
 
 variable {n : ℕ} (μ : AtomicProbability n)
 
-theorem cauchy_im_neg {z : ℂ} (hz : 0 < z.im) : (μ.cauchy z).im < 0 := by
-  have h := μ.neg_im_cauchy z.im z.re
-  rw [Complex.re_add_im] at h
-  linarith [μ.gamma_pos hz z.re]
-
-theorem analyticAt_cauchy {z : ℂ} (hz : ∀ i, z ≠ (μ.point i : ℂ)) :
-    AnalyticAt ℂ μ.cauchy z := by
-  unfold cauchy
-  fun_prop (disch := exact sub_ne_zero.mpr (hz _))
-
 theorem analyticAt_cauchy_upper {z : ℂ} (hz : 0 < z.im) : AnalyticAt ℂ μ.cauchy z := by
   apply μ.analyticAt_cauchy
   intro i hi
@@ -697,61 +586,6 @@ open Polynomial Finset Complex Set
 namespace Erdos1132.AtomicProbability
 
 variable {n : ℕ} (μ : AtomicProbability n)
-
-def denominator : ℂ[X] := Lagrange.nodal univ (fun i => (μ.point i : ℂ))
-
-def numerator : ℂ[X] :=
-  ∑ i, C (μ.mass i : ℂ) * Lagrange.nodal (univ.erase i) (fun j => (μ.point j : ℂ))
-
-theorem denominator_eval_ne_zero {z : ℂ} (hz : ∀ i, z ≠ (μ.point i : ℂ)) :
-    μ.denominator.eval z ≠ 0 :=
-  Lagrange.eval_nodal_not_at_node (fun i _ => hz i)
-
-theorem numerator_eval {z : ℂ} (hz : ∀ i, z ≠ (μ.point i : ℂ)) :
-    μ.numerator.eval z = μ.denominator.eval z * μ.cauchy z := by
-  simp only [numerator, eval_finsetSum, eval_mul, eval_C, cauchy, mul_sum]
-  apply sum_congr rfl
-  intro i _
-  have h := congrArg (Polynomial.eval z)
-    (Lagrange.nodal_eq_mul_nodal_erase (v := fun j => (μ.point j : ℂ)) (mem_univ i))
-  simp only [eval_mul, eval_sub, eval_X, eval_C] at h
-  have hzi := sub_ne_zero.mpr (hz i)
-  apply (mul_right_cancel₀ hzi)
-  rw [mul_assoc _ (_ / _) _, div_mul_cancel₀ _ hzi]
-  dsimp [denominator]
-  linear_combination -(μ.mass i : ℂ) * h
-
-theorem finite_boundary_fiber (v : ℝ) : {t : ℝ | μ.boundary t = v}.Finite := by
-  let q : ℂ[X] := C (v : ℂ) * μ.denominator - μ.numerator
-  have heval {z : ℂ} (hz : ∀ i, z ≠ (μ.point i : ℂ)) :
-      q.eval z = μ.denominator.eval z * ((v : ℂ) - μ.cauchy z) := by
-    simp only [q, eval_sub, eval_mul, eval_C, μ.numerator_eval hz]
-    ring
-  have hI (i : Fin n) : I ≠ (μ.point i : ℂ) := by
-    intro hi
-    have := congrArg Complex.im hi
-    norm_num at this
-  have hq : q ≠ 0 := by
-    intro hq
-    have h := heval hI
-    rw [hq, eval_zero] at h
-    have hc : (v : ℂ) = μ.cauchy I := sub_eq_zero.mp
-      ((mul_eq_zero.mp h.symm).resolve_left (μ.denominator_eval_ne_zero hI))
-    have hi := μ.cauchy_im_neg (z := I) (by simp)
-    rw [← hc] at hi
-    simp at hi
-  have hf : {t : ℝ | q.IsRoot (t : ℂ)}.Finite :=
-    Set.Finite.preimage Complex.ofReal_injective.injOn (Polynomial.finite_setOfPred_isRoot hq)
-  apply ((Set.finite_range μ.point).union hf).subset
-  intro t ht
-  by_cases hnode : t ∈ range μ.point
-  · exact Or.inl hnode
-  · right
-    have htn (i : Fin n) : (t : ℂ) ≠ (μ.point i : ℂ) := by
-      intro hi
-      exact hnode ⟨i, (Complex.ofReal_injective hi).symm⟩
-    change q.eval (t : ℂ) = 0
-    rw [heval htn, μ.cauchy_ofReal t, ht, sub_self, mul_zero]
 
 theorem ae_regular_boundary_comp (a b : ℝ) {g : ℝ → ℝ} (hg : Function.Injective g) :
     ∀ᵐ t, (∀ i, g t ≠ μ.point i) ∧ μ.boundary (g t) ≠ a ∧ μ.boundary (g t) ≠ b := by
@@ -781,21 +615,6 @@ open MeasureTheory Filter InnerProductSpace Metric Set Complex
 open scoped Topology
 
 namespace Erdos1132
-
-def zq136 (j : ℕ) : ℝ := 1 - 1 / ((j : ℝ) + 1)
-
-theorem zq108 (j : ℕ) : zq136 j ∈ Ico 0 1 := by
-  have hp : 0 < (j : ℝ) + 1 := by positivity
-  have hd : 1 / ((j : ℝ) + 1) ≤ 1 := (div_le_one hp).mpr
-    (by linarith [Nat.cast_nonneg j (α := ℝ)])
-  have hd' : 0 < 1 / ((j : ℝ) + 1) := by positivity
-  dsimp [zq136]
-  constructor <;> linarith
-
-theorem zq81 : Tendsto zq136 atTop (𝓝 1) := by
-  have hc : Tendsto (fun _ : ℕ => (1 : ℝ)) atTop (𝓝 1) := tendsto_const_nhds
-  convert! hc.sub (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)) using 1
-  norm_num
 
 theorem zq54 {h : ℝ} (hh : 0 < h) (x : ℝ) (f : ℝ → ℝ) :
     (∫ y, zq127 h (y - x) * f y) =
@@ -827,43 +646,6 @@ namespace AtomicProbability
 
 variable {n : ℕ} (μ : AtomicProbability n)
 
-theorem boundary_measure_stereographic {a b h : ℝ} (hab : a < b) (hh : 0 < h) (x : ℝ) :
-    (∫ t, zq127 1 t *
-      (if a < μ.boundary (x + h * t) ∧ μ.boundary (x + h * t) < b then 1 else 0)) =
-      zq111 a b (μ.cauchy ((x : ℂ) + h * I)) := by
-  let u : ℂ → ℝ := fun w => zq111 a b (μ.cauchy (cayley x h w))
-  have hu : HarmonicOnNhd u (ball 0 1) := by
-    intro w hw
-    have hwn : ‖w‖ < 1 := by simpa [mem_ball, dist_eq_norm] using hw
-    have hc : 0 < (cayley x h w).im := zq129 x hh hwn
-    have hw1 : w ≠ 1 := by intro he; simp [he] at hwn
-    exact zq3 hab
-      ((μ.analyticAt_cauchy_upper hc).comp (f := cayley x h) (zq104 x h hw1))
-      (μ.cauchy_im_neg hc)
-  let r := zq136
-  have hr := zq108
-  have hrt := zq81
-  have hinj : Function.Injective (fun t : ℝ => x + h * t) := by
-    intro s t hst
-    exact (mul_left_cancel₀ hh.ne') (add_left_cancel hst)
-  have hl : ∀ᵐ t, Tendsto (fun j => u ((r j : ℂ) * zq128 t)) atTop
-      (𝓝 (if a < μ.boundary (x + h * t) ∧ μ.boundary (x + h * t) < b then 1 else 0)) := by
-    filter_upwards [μ.ae_regular_boundary_comp a b hinj] with t ht
-    have hc := (μ.analyticAt_cauchy (z := ((x + h * t : ℝ) : ℂ))
-      (fun i hi => ht.1 i (Complex.ofReal_injective hi))).continuousAt
-    have hlim := hc.tendsto.comp (zq72 x h t hrt)
-    rw [μ.cauchy_ofReal] at hlim
-    apply zq15 hab ht.2.1 ht.2.2 hlim
-    intro j
-    apply μ.cauchy_im_neg
-    apply zq129 x hh
-    simpa [zq94, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (hr j).1] using (hr j).2
-  have he := zq45 hu (fun w _ => zq21 a b _)
-    r hr _ hl
-  simpa only [u, zq141] using he
-
-/-- Boundary harmonic measure for a finite positive Cauchy transform. -/
 theorem boundary_harmonic_measure {a b h : ℝ} (hab : a < b) (hh : 0 < h) (x : ℝ) :
     (∫ y, zq127 h (x - y) *
       (if a < μ.boundary y ∧ μ.boundary y < b then 1 else 0)) =
@@ -894,67 +676,6 @@ open MeasureTheory Filter Complex InnerProductSpace Metric
 namespace Erdos1132.AtomicProbability
 
 variable {n : ℕ} (μ : AtomicProbability n)
-
-theorem norm_cauchy_le {z : ℂ} {h : ℝ} (hh : 0 < h) (hz : h ≤ z.im) :
-    ‖μ.cauchy z‖ ≤ 1 / h := by
-  have hd (i : Fin n) : h ≤ ‖z - (μ.point i : ℂ)‖ := by
-    calc
-      h ≤ z.im := hz
-      _ ≤ |(z - (μ.point i : ℂ)).im| := by simpa using le_abs_self z.im
-      _ ≤ ‖z - (μ.point i : ℂ)‖ := Complex.abs_im_le_norm _
-  unfold cauchy
-  calc
-    _ ≤ ∑ i, ‖(μ.mass i : ℂ) / (z - μ.point i)‖ := norm_sum_le _ _
-    _ ≤ ∑ i, μ.mass i / h := by
-      apply Finset.sum_le_sum
-      intro i _
-      rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (μ.mass_nonneg i)]
-      exact div_le_div_of_nonneg_left (μ.mass_nonneg i) hh (hd i)
-    _ = 1 / h := by rw [← Finset.sum_div, μ.sum_mass]
-
-theorem gamma_semigroup_add {h s : ℝ} (hh : 0 < h) (hs : 0 < s) (x : ℝ) :
-    μ.gamma (h + s) x = ∫ y, zq127 s (x - y) * μ.gamma h y := by
-  let u : ℂ → ℝ := fun w => -(μ.cauchy (cayley x s w + h * I)).im
-  have hu : HarmonicOnNhd u (ball 0 1) := by
-    intro w hw
-    have hwn : ‖w‖ < 1 := by simpa [mem_ball, dist_eq_norm] using hw
-    have hc := zq129 x hs hwn
-    have hcz : 0 < (cayley x s w + h * I).im := by simpa using add_pos hc hh
-    have hw1 : w ≠ 1 := by intro he; simp [he] at hwn
-    have hca : AnalyticAt ℂ (fun w => cayley x s w + h * I) w := by
-      have ha := zq104 x s hw1
-      fun_prop
-    exact ((μ.analyticAt_cauchy_upper hcz).comp
-      (f := fun w => cayley x s w + h * I) hca).harmonicAt_im.neg
-  have hb : ∀ w ∈ ball (0 : ℂ) 1, |u w| ≤ 1 / h := by
-    intro w hw
-    have hwn : ‖w‖ < 1 := by simpa [mem_ball, dist_eq_norm] using hw
-    have hc := zq129 x hs hwn
-    change |-(μ.cauchy (cayley x s w + h * I)).im| ≤ 1 / h
-    rw [abs_neg]
-    apply (Complex.abs_im_le_norm _).trans
-    apply μ.norm_cauchy_le hh
-    simpa using (le_add_of_nonneg_left hc.le : h ≤ (cayley x s w).im + h)
-  have hl : ∀ᵐ t, Tendsto (fun j => u ((zq136 j : ℂ) * zq128 t)) atTop
-      (𝓝 (μ.gamma h (x + s * t))) := by
-    apply ae_of_all
-    intro t
-    have hz : 0 < (((x + s * t : ℝ) : ℂ) + h * I).im := by simpa using hh
-    have ht := (zq72 x s t zq81).add_const ((h : ℂ) * I)
-    have hc := ((μ.analyticAt_cauchy_upper hz).continuousAt.tendsto.comp ht)
-    have hi := (Complex.continuous_im.tendsto _ |>.comp hc).neg
-    simpa only [u, Function.comp_def, μ.neg_im_cauchy] using hi
-  have he' := zq45 hu hb zq136 zq108
-    (fun t => μ.gamma h (x + s * t)) hl
-  have hu0 : u 0 = μ.gamma (h + s) x := by
-    change -(μ.cauchy (cayley x s 0 + (h : ℂ) * I)).im = μ.gamma (h + s) x
-    rw [zq141, show (x : ℂ) + s * I + h * I = (x : ℂ) + (h + s) * I by ring]
-    simpa only [Complex.ofReal_add] using μ.neg_im_cauchy (h + s) x
-  rw [hu0, ← zq54 hs x (μ.gamma h)] at he'
-  rw [← he']
-  apply integral_congr_ae
-  filter_upwards with y
-  rw [show x - y = -(y - x) by ring, zq103]
 
 theorem gamma_semigroup {h s : ℝ} (hh : 0 < h) (hs : h < s) (x : ℝ) :
     μ.gamma s x = ∫ y, zq127 (s - h) (x - y) * μ.gamma h y := by
@@ -1027,56 +748,6 @@ variable {n : ℕ} (μ : AtomicProbability n)
 
 def truncatedPotential (η x : ℝ) : ℝ := (2 / Real.pi) * ∫ s in η..1, μ.gamma s x / s
 
-theorem gamma_div {s : ℝ} (hs : s ≠ 0) (x : ℝ) :
-    μ.gamma s x / s = ∑ i, μ.mass i / ((x - μ.point i) ^ 2 + s ^ 2) := by
-  unfold gamma
-  rw [Finset.sum_div]
-  apply Finset.sum_congr rfl
-  intro i _
-  field_simp
-
-theorem continuousOn_gamma_div {η : ℝ} (hη : 0 < η) (x : ℝ) :
-    ContinuousOn (fun s => μ.gamma s x / s) (Ici η) := by
-  have hc : ContinuousOn (fun s => ∑ i, μ.mass i / ((x - μ.point i) ^ 2 + s ^ 2)) (Ici η) := by
-    apply continuousOn_finsetSum
-    intro i _
-    exact continuousOn_const.div (by fun_prop) (fun s hs => ne_of_gt (by
-      have : η ≤ s := hs
-      nlinarith [sq_nonneg (x - μ.point i)]))
-  apply hc.congr
-  intro s hs
-  exact μ.gamma_div (ne_of_gt (lt_of_lt_of_le hη hs)) x
-
-theorem intervalIntegrable_gamma_div {η : ℝ} (hη : 0 < η) (hη1 : η ≤ 1) (x : ℝ) :
-    IntervalIntegrable (fun s => μ.gamma s x / s) volume η 1 := by
-  apply ContinuousOn.intervalIntegrable
-  rw [uIcc_of_le hη1]
-  exact (μ.continuousOn_gamma_div hη x).mono Icc_subset_Ici_self
-
-theorem truncatedPotential_nonneg {η : ℝ} (hη : 0 < η) (hη1 : η ≤ 1) (x : ℝ) :
-    0 ≤ μ.truncatedPotential η x := by
-  apply mul_nonneg (by positivity)
-  apply intervalIntegral.integral_nonneg hη1
-  intro s hs
-  exact div_nonneg (μ.gamma_pos (lt_of_lt_of_le hη hs.1) x).le (hη.le.trans hs.1)
-
-theorem truncatedPotential_local {η : ℝ} (hη : 0 < η) (hη1 : η ≤ 1) (x y : ℝ) :
-    μ.truncatedPotential η x ≤ (1 + |x - y| / η) ^ 2 * μ.truncatedPotential η y := by
-  unfold truncatedPotential
-  rw [mul_left_comm ((1 + |x - y| / η) ^ 2)]
-  apply mul_le_mul_of_nonneg_left _ (by positivity)
-  rw [← intervalIntegral.integral_const_mul]
-  apply intervalIntegral.integral_mono_on hη1 (μ.intervalIntegrable_gamma_div hη hη1 x)
-    ((μ.intervalIntegrable_gamma_div hη hη1 y).const_mul _)
-  intro s hs
-  rw [μ.gamma_div (ne_of_gt (hη.trans_le hs.1)), μ.gamma_div (ne_of_gt (hη.trans_le hs.1)),
-    Finset.mul_sum]
-  apply Finset.sum_le_sum
-  intro i _
-  have hb := mul_le_mul_of_nonneg_left (zq31 (x := x) (y := y)
-    (v := μ.point i) hη hs.1) (μ.mass_nonneg i)
-  convert! hb using 1 <;> ring
-
 theorem truncatedPotential_le_absolute {η : ℝ} (hη : 0 < η) (hη1 : η ≤ 1)
     {x : ℝ} (hx : ∀ i, x ≠ μ.point i) :
     μ.truncatedPotential η x ≤ ∑ i, μ.mass i / |x - μ.point i| := by
@@ -1127,10 +798,6 @@ open MeasureTheory Set
 namespace Erdos1132
 
 def zq145 (h η t : ℝ) : ℝ := (∫ s in Icc η 1, zq127 (s - h) t / s) / (-Real.log η)
-
-theorem measurable_poissonKernel : Measurable (fun p : ℝ × ℝ => zq127 p.1 p.2) := by
-  unfold zq127
-  fun_prop
 
 theorem zq109 {h : ℝ} (hh : 0 < h) (t : ℝ) :
     zq127 h t ≤ 1 / (Real.pi * h) := by
@@ -1292,19 +959,6 @@ theorem zq92 {h η : ℝ} (hη : 0 < η) (hhη : h < η) (x : ℝ)
 namespace AtomicProbability
 
 variable {n : ℕ} (μ : AtomicProbability n)
-
-theorem continuous_gamma {h : ℝ} (hh : 0 < h) : Continuous (μ.gamma h) := by
-  unfold gamma
-  apply continuous_finsetSum
-  intro i _
-  exact continuous_const.div (by fun_prop) (fun x => ne_of_gt (by positivity))
-
-theorem gamma_le_one_div {h : ℝ} (hh : 0 < h) (x : ℝ) : μ.gamma h x ≤ 1 / h := by
-  rw [← μ.neg_im_cauchy h x]
-  calc
-    _ ≤ |(μ.cauchy ((x : ℂ) + h * I)).im| := neg_le_abs _
-    _ ≤ ‖μ.cauchy ((x : ℂ) + h * I)‖ := abs_im_le_norm _
-    _ ≤ 1 / h := μ.norm_cauchy_le hh (by simp)
 
 theorem truncatedPotential_operator {h η : ℝ} (hh : 0 < h) (hhη : h < η) (hη1 : η < 1) (x : ℝ) :
     μ.truncatedPotential η x =
@@ -1628,9 +1282,6 @@ theorem zq39 {a : ℝ} (ha : a < 1) :
     Tendsto (zq107 a) atTop (𝓝 0) := by
   convert! (zq55 ha).const_mul 20 using 1
   norm_num
-
-theorem cancellationError_nonneg (a : ℝ) (n : ℕ) : 0 ≤ zq107 a n := by
-  exact mul_nonneg (by norm_num) (mul_nonneg (Real.rpow_nonneg (zq139 n).le _) (Real.exp_pos _).le)
 
 theorem zq11 {a : ℝ} (ha : 0 < a) (ha1 : a < 1) :
     ∀ᶠ n in atTop, ∀ X : Nodes (n + 2), ∀ (x : ℝ), x ∈ Set.Icc (-1) 1 →
@@ -1958,14 +1609,6 @@ namespace AtomicProbability
 variable {n : ℕ} (μ : AtomicProbability n)
 
 def intervalEvent (u v : ℝ) : Set ℝ := {y | u < μ.boundary y ∧ μ.boundary y < v}
-
-theorem measurable_boundary : Measurable μ.boundary := by
-  unfold boundary
-  fun_prop
-
-theorem measurable_intervalEvent (u v : ℝ) : MeasurableSet (μ.intervalEvent u v) :=
-  (measurableSet_lt measurable_const μ.measurable_boundary).inter
-    (measurableSet_lt μ.measurable_boundary measurable_const)
 
 theorem intervalEvent_probability {u v h : ℝ} (huv : u < v) (hh : 0 < h) (x : ℝ) :
     (∫ y in μ.intervalEvent u v, zq127 h (x - y)) =
@@ -2893,30 +2536,6 @@ theorem zq37 (X : ∀ n, Nodes (n + 2)) :
   exact (mul_lt_mul_of_pos_right hcr' (zq114 n)).trans hn
 
 /-- The almost-everywhere assertion of Theorem 1(ii), with the limsup in the extended reals. -/
-theorem zq28 (X : ∀ n, Nodes (n + 2)) :
-    ∀ᵐ x ∂volume.restrict (Ioo (-1) 1),
-      ((2 / Real.pi : ℝ) : EReal) ≤
-        limsup (fun n => (((X n).lebesgue x / Real.log (rowSize n) : ℝ) : EReal)) atTop := by
-  filter_upwards [zq37 X] with x hx
-  apply (le_limsup_iff).mpr
-  intro y hy
-  obtain ⟨r, hyr, hr⟩ := EReal.exists_rat_btwn_of_lt hy
-  apply (hx (r : ℝ) (EReal.coe_lt_coe_iff.mp hr)).mono
-  intro n hn
-  exact hyr.trans (EReal.coe_lt_coe_iff.mpr ((lt_div_iff₀ (zq114 n)).mpr hn))
-
-/-- Theorem 1(ii): the sharp almost-everywhere lower bound for an arbitrary triangular array.
-Rows `0` and `1` use Lean's totalized logarithm and division; `limsup_nat_add`
-discards these two rows. See `zq28` for rows of size at least two. -/
-theorem ae_lebesgue_limsup (X : ∀ n, Nodes n) :
-    ∀ᵐ x ∂volume.restrict (Ioo (-1) 1),
-      ((2 / Real.pi : ℝ) : EReal) ≤
-        limsup (fun n => (((X n).lebesgue x / Real.log (n : ℝ) : ℝ) : EReal)) atTop := by
-  filter_upwards [zq28 (fun n => X (n + 2))] with x hx
-  rw [← limsup_nat_add (fun n => (((X n).lebesgue x / Real.log (n : ℝ) : ℝ) : EReal)) 2]
-  simpa only [rowSize, Nat.cast_add, Nat.cast_ofNat] using hx
-
-/-- The sharp strict lower bounds in the original convention of `n` nodes in row `n`. -/
 theorem zq2 (X : ∀ n, Nodes n) :
     ∀ᵐ x ∂volume.restrict (Ioo (-1) 1), ∀ c < 2 / Real.pi,
       ∃ᶠ (n : ℕ) in atTop, c * Real.log (n : ℝ) < (X n).lebesgue x := by
