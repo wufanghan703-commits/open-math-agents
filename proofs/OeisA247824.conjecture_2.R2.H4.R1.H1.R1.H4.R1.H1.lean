@@ -897,26 +897,7 @@ theorem lsum_eq (f : ℕ → ℕ) (l : List ℕ) : lsum f l = (l.map f).sum := b
   induction l with
   | nil => rfl
   | cons a t ih => simp only [lsum] at ih ⊢; rw [List.map_cons, List.sum_cons, ← ih]; rfl
-theorem finset_sum_bits {B N : ℕ} {s : Finset ℕ} (hB : B < 2 ^ N)
-    (hs : ∀ n, n ∈ s ↔ B.testBit n = true) {α : Type*} [AddCommMonoid α] (f : ℕ → α) :
-    ∑ n ∈ s, f n = ((bitsDesc N B).map f).sum := by
-  obtain ⟨hm, hp, _⟩ := bitsDesc_spec N B hB
-  have hnd : (bitsDesc N B).Nodup := hp.imp (fun h => ne_of_gt h)
-  rw [← List.sum_toFinset f hnd]
-  congr 1
-  ext n; rw [List.mem_toFinset, hm, hs]
 def oddTab (S k : ℕ) : ℕ := sieveSeg 0 S (oddPats S k) (Nat.sub (Nat.pow 2 S) 1)
-def cntTab (T n g W : ℕ) : ℕ := classSum (Nat.mod T (Nat.pow 2 n)) g W g
-theorem phi_tab {z k S W g M : ℕ} (hk : 3 ≤ k) (hS : (z + 1) / 2 ≤ S) (hW : S ≤ g * 2 ^ W)
-    (hg : 0 < g) (hgM : 2 ^ g ≡ 1 [MOD M]) :
-    cntTab (oddTab S k) ((z + 1) / 2) g W ≡ Φ z k [MOD M] := by
-  rw [phi_odd hk]
-  have hc := seg_count (A := 0) (S := S) (t := (z + 1) / 2) hk hS (oddPats_valid S k)
-    oddPats_complete (g * 2 ^ W) hW
-  have hcs := classSum_count (s := sieveSeg 0 S (oddPats S k) (2 ^ S - 1) % 2 ^ ((z + 1) / 2))
-    (W := W) hg hgM
-  rw [hc, zero_add, ← range_eq_Ico] at hcs
-  exact hcs
 theorem surv_prime {k n : ℕ} (hk : 2 ≤ k) (hkn : k ≤ n) (hn : n < k ^ 2) :
     Surv k n ↔ n.Prime := by
   constructor
@@ -1633,130 +1614,9 @@ theorem inner_eq {y s d r x M : ℕ} {PL : List ℕ} (hPL : PrimeList y PL)
         have hny := mask_bit_le (negMask_lt y s PL) h2.1
         rw [testBit_negMask hPL hs (by generalize y / r = Q at *; omega), hRbit n (by generalize y / r = Q at *; omega) (by generalize y / r = Q at *; omega)] at h2
         exact ⟨⟨h1, by generalize y / r = Q at *; omega, h2.1.2.1, h2.2⟩, h2.1.2.2⟩
-noncomputable def leafMaskR (sgn rough a b : ℕ) : ℕ :=
-  Nat.mod (Nat.shiftRight (Nat.land sgn rough) a) (Nat.pow 2 (Nat.sub b a))
 noncomputable def InnerR (r k y z a b : ℕ) : ℤ :=
   ∑ n ∈ (H2Lmo.SFP (fun q => r < q ∧ q < k) y).filter (fun n => a ≤ n ∧ n < b),
     if y < n * r then ArithmeticFunction.moebius n * ((H2Phi.Φ (z / (n * r)) r : ℕ) : ℤ) else 0
-theorem inner_range_eq {y s d r x M : ℕ} {PL : List ℕ} (hPL : PrimeList y PL)
-    (hs : ∀ m, m * m < y + 1 → m < s + 2) (hd : y + 1 ≤ 2 ^ d) (hr : r.Prime)
-    {a b : ℕ} (ha : y / r + 1 ≤ a) (hb : b ≤ y + 1)
-    (F : ℕ → ℕ) (hF : ∀ n, a ≤ n → n < b → (F n : ℤ) ≡ (H2Phi.Φ (x / (n * r)) r : ℤ) [ZMOD M]) :
-    InnerR r (y + 1) y x a b ≡
-      ((enumAcc d (leafMaskR (posMask y s PL) (roughMask (y + 1) (PL.filter (· ≤ r))) a b)
-          a []).map (fun n => (F n : ℤ))).sum -
-      ((enumAcc d (leafMaskR (negMask y s PL) (roughMask (y + 1) (PL.filter (· ≤ r))) a b)
-          a []).map (fun n => (F n : ℤ))).sum [ZMOD M] := by
-  set R := roughMask (y + 1) (PL.filter (· ≤ r)) with hR
-  have hpos : ∀ p ∈ PL.filter (· ≤ r), 0 < p := fun p hp =>
-    ((hPL.mem p).mp (List.mem_filter.mp hp).1).1.pos
-  have hRbit : ∀ n, 1 ≤ n → n ≤ y → (R.testBit n = true ↔ ∀ q ∈ n.primeFactors, r < q) := by
-    intro n h1 hn
-    rw [hR, testBit_roughMask (by generalize y / r = Q at *; omega) hpos]
-    constructor
-    · intro h q hq
-      by_contra hc
-      have hqp := Nat.prime_of_mem_primeFactors hq
-      have hqd := Nat.dvd_of_mem_primeFactors hq
-      have hqy : q ≤ y := le_trans (Nat.le_of_dvd (by generalize y / r = Q at *; omega) hqd) hn
-      exact h q (List.mem_filter.mpr ⟨(hPL.mem q).mpr ⟨hqp, hqy⟩, by simp; omega⟩) hqd
-    · intro h p hp hpd
-      obtain ⟨hpl, hpr⟩ := List.mem_filter.mp hp
-      have hpp := ((hPL.mem p).mp hpl).1
-      have := h p (Nat.mem_primeFactors.mpr ⟨hpp, hpd, by generalize y / r = Q at *; omega⟩)
-      simp at hpr; omega
-  have hlt : ∀ sg, leafMaskR sg R a b < 2 ^ 2 ^ d := by
-    intro sg
-    unfold leafMaskR
-    show ((sg &&& R) >>> a) % 2 ^ (b - a) < _
-    exact lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by norm_num) (by generalize y / r = Q at *; omega))
-  have hbit : ∀ sg n, a ≤ n → ((leafMaskR sg R a b).testBit (n - a) =
-      (decide (n < b) && sg.testBit n && R.testBit n)) := by
-    intro sg n hn
-    unfold leafMaskR
-    show (((sg &&& R) >>> a) % 2 ^ (b - a)).testBit _ = _
-    rw [Nat.testBit_mod_two_pow, Nat.testBit_shiftRight, Nat.testBit_and, show a + (n - a) = n by generalize y / r = Q at *; omega]
-    have : (n - a < b - a) ↔ n < b := by generalize y / r = Q at *; omega
-    simp only [this, Bool.and_assoc]
-  have hdiv : ∀ n, a ≤ n → y < n * r := by
-    intro n hn
-    have := (Nat.div_lt_iff_lt_mul hr.pos).mp (show y / r < n by generalize y / r = Q at *; omega)
-    linarith
-  have hmem : ∀ n, n ∈ (H2Lmo.SFP (fun q => r < q ∧ q < y + 1) y).filter (fun n => a ≤ n ∧ n < b) ↔
-      (a ≤ n ∧ n < b ∧ Squarefree n ∧ ∀ q ∈ n.primeFactors, r < q) := by
-    intro n
-    simp only [H2Lmo.SFP, mem_filter, mem_Icc]
-    constructor
-    · rintro ⟨⟨⟨h1, h2⟩, h3, h4⟩, h5, h6⟩
-      exact ⟨h5, h6, h3, fun q hq => (h4 q hq).1⟩
-    · rintro ⟨h1, h2, h3, h4⟩
-      refine ⟨⟨⟨by generalize y / r = Q at *; omega, by generalize y / r = Q at *; omega⟩, h3, fun q hq => ⟨h4 q hq, ?_⟩⟩, h1, h2⟩
-      have := Nat.le_of_dvd (by generalize y / r = Q at *; omega) (Nat.dvd_of_mem_primeFactors hq); omega
-  unfold InnerR
-  have hsplit : ∀ n ∈ (H2Lmo.SFP (fun q => r < q ∧ q < y + 1) y).filter (fun n => a ≤ n ∧ n < b),
-      (if y < n * r then ArithmeticFunction.moebius n * ((H2Phi.Φ (x / (n * r)) r : ℕ) : ℤ) else 0) =
-        (if ArithmeticFunction.moebius n = 1 then ((H2Phi.Φ (x / (n * r)) r : ℕ) : ℤ) else 0) -
-        (if ArithmeticFunction.moebius n = -1 then ((H2Phi.Φ (x / (n * r)) r : ℕ) : ℤ) else 0) := by
-    intro n hn
-    obtain ⟨h1, _, hsq, _⟩ := (hmem n).mp hn
-    rw [if_pos (hdiv n h1)]
-    have hmu : ArithmeticFunction.moebius n = 1 ∨ ArithmeticFunction.moebius n = -1 := by
-      rw [ArithmeticFunction.moebius_apply_of_squarefree hsq]
-      exact neg_one_pow_eq_or ℤ _
-    rcases hmu with h | h <;> simp [h]
-  rw [sum_congr rfl hsplit, sum_sub_distrib, ← sum_filter, ← sum_filter]
-  refine Int.ModEq.sub ?_ ?_
-  · rw [← sum_enum (hlt _) (s := ((H2Lmo.SFP (fun q => r < q ∧ q < y + 1) y).filter
-      (fun n => a ≤ n ∧ n < b)).filter (fun n => ArithmeticFunction.moebius n = 1))]
-    · exact Int.ModEq.symm (sum_modEq _ _ _ (fun n hn => by
-          obtain ⟨h1, h2, _, _⟩ := (hmem n).mp (mem_filter.mp hn).1
-          exact hF n h1 h2))
-    · intro n
-      rw [mem_filter, hmem]
-      constructor
-      · rintro ⟨⟨h1, h2, h3, h4⟩, h5⟩
-        refine ⟨h1, ?_⟩
-        rw [hbit _ n h1, Bool.and_eq_true, Bool.and_eq_true, testBit_posMask hPL hs (by generalize y / r = Q at *; omega),
-          hRbit n (by generalize y / r = Q at *; omega) (by generalize y / r = Q at *; omega)]
-        exact ⟨⟨by simpa using h2, by generalize y / r = Q at *; omega, h3, h5⟩, h4⟩
-      · rintro ⟨h1, h2⟩
-        rw [hbit _ n h1, Bool.and_eq_true, Bool.and_eq_true] at h2
-        obtain ⟨⟨h2a, h2b⟩, h2c⟩ := h2
-        have hnb : n < b := by simpa using h2a
-        rw [testBit_posMask hPL hs (by generalize y / r = Q at *; omega), ] at h2b
-        rw [hRbit n (by generalize y / r = Q at *; omega) (by generalize y / r = Q at *; omega)] at h2c
-        exact ⟨⟨h1, hnb, h2b.2.1, h2c⟩, h2b.2.2⟩
-  · rw [← sum_enum (hlt _) (s := ((H2Lmo.SFP (fun q => r < q ∧ q < y + 1) y).filter
-      (fun n => a ≤ n ∧ n < b)).filter (fun n => ArithmeticFunction.moebius n = -1))]
-    · exact Int.ModEq.symm (sum_modEq _ _ _ (fun n hn => by
-          obtain ⟨h1, h2, _, _⟩ := (hmem n).mp (mem_filter.mp hn).1
-          exact hF n h1 h2))
-    · intro n
-      rw [mem_filter, hmem]
-      constructor
-      · rintro ⟨⟨h1, h2, h3, h4⟩, h5⟩
-        refine ⟨h1, ?_⟩
-        rw [hbit _ n h1, Bool.and_eq_true, Bool.and_eq_true, testBit_negMask hPL hs (by generalize y / r = Q at *; omega),
-          hRbit n (by generalize y / r = Q at *; omega) (by generalize y / r = Q at *; omega)]
-        exact ⟨⟨by simpa using h2, by generalize y / r = Q at *; omega, h3, h5⟩, h4⟩
-      · rintro ⟨h1, h2⟩
-        rw [hbit _ n h1, Bool.and_eq_true, Bool.and_eq_true] at h2
-        obtain ⟨⟨h2a, h2b⟩, h2c⟩ := h2
-        have hnb : n < b := by simpa using h2a
-        rw [testBit_negMask hPL hs (by generalize y / r = Q at *; omega)] at h2b
-        rw [hRbit n (by generalize y / r = Q at *; omega) (by generalize y / r = Q at *; omega)] at h2c
-        exact ⟨⟨h1, hnb, h2b.2.1, h2c⟩, h2b.2.2⟩
-theorem innerR_split {r k y z a b c : ℕ} (hab : a ≤ b) (hbc : b ≤ c) :
-    InnerR r k y z a b + InnerR r k y z b c = InnerR r k y z a c := by
-  unfold InnerR
-  rw [← sum_union]
-  · congr 1; ext n; simp only [mem_filter, mem_union]; constructor
-    · rintro (⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩) <;> exact ⟨h1, by omega, by omega⟩
-    · rintro ⟨h1, h2, h3⟩
-      by_cases hn : n < b
-      · exact Or.inl ⟨h1, h2, hn⟩
-      · exact Or.inr ⟨h1, by omega, h3⟩
-  · rw [disjoint_left]; intro n h1 h2; simp only [mem_filter] at h1 h2; omega
 theorem innerR_full {r y z : ℕ} (hr : 0 < r) :
     InnerR r (y + 1) y z (y / r + 1) (y + 1) = H2Lmo.Inner r (y + 1) y z := by
   unfold InnerR H2Lmo.Inner
@@ -2578,51 +2438,6 @@ theorem p2_final {x Y K S M NS : ℕ} {v : ℕ × ℕ} (hQ : Q x Y K S M NS v)
     ∑ p ∈ P2set Y K, ((1 + Nat.primeCounting (x / p) : ℕ) : ℤ) ≡ v.2 [ZMOD M] := by
   have := hQ.2
   rwa [filter_true_of_mem hall] at this
-noncomputable def p2stepQ (x Y K S W g M kp c cq wq : ℕ) (PLt PLp : List ℕ) (v : ℕ × ℕ) (s : ℕ) : ℕ × ℕ :=
-  let T := segTab (Nat.mul s S) S PLt
-  let ps := p2list x Y K S kp s PLp 0
-  (Nat.mod (Nat.add v.1 (classSum T g W g)) M,
-   Nat.mod (Nat.add (Nat.add v.2 (Nat.mul (lsum (fun _ => 1) ps) (Nat.add v.1 c)))
-      (lsum (fun p => H2Query.qAns T cq (Nat.sub (Nat.div (Nat.add (Nat.div x p) 1) 2) (Nat.mul s S)) g W wq) ps)) M)
-theorem lsum_modEq {M : ℕ} (l : List ℕ) (f g : ℕ → ℕ) (h : ∀ a ∈ l, f a ≡ g a [MOD M]) :
-    lsum f l ≡ lsum g l [MOD M] := by
-  rw [lsum_eq, lsum_eq]
-  induction l with
-  | nil => rfl
-  | cons a t ih =>
-    simp only [List.map_cons, List.sum_cons]
-    exact (h a (by simp)).add (ih (fun b hb => h b (List.mem_cons_of_mem _ hb)))
-theorem p2_stepQ {x Y K S W g M kp c cq wq : ℕ} {PLt PLp : List ℕ} {kt : ℕ}
-    (hPLt : PrimeList (kt - 1) PLt) (hkt : 3 ≤ kt) (hY : 3 ≤ Y) (hS1 : 1 ≤ S) (hW : S ≤ g * 2 ^ W) (hg : 0 < g)
-    (hgM : 2 ^ g ≡ 1 [MOD M]) (hPLp : PrimeList (kp - 1) PLp) (hkp : 3 ≤ kp) (hkpY : kp ≤ Y)
-    (hKk : K ≤ kp ^ 2) (hc : (c : ℤ) ≡ (Nat.primeCounting (Y - 1) : ℤ) [ZMOD M])
-    (hx : x < Y ^ 3) (hKx : (K - 1) ^ 2 ≤ x) (hcq : 2 ^ cq ≤ g * 2 ^ wq)
-    {s : ℕ} {v v' : ℕ × ℕ} (hQ : Q x Y K S M s v)
-    (hcase : kt = Y ∨ (kt ≤ Y ∧ Y ≤ 2 * (s * S) + 1 ∧ 2 * (s * S + S) < kt ^ 2))
-    (hstep : p2stepQ x Y K S W g M kp c cq wq PLt PLp v s = v') : Q x Y K S M (s + 1) v' := by
-  have h0 := p2_step (W := W) (g := g) (kp := kp) (c := c) hPLt hkt hY hS1 hW hg hgM hPLp hkp hkpY hKk hc hx hKx
-    hQ hcase rfl
-  subst hstep
-  obtain ⟨h1, h2⟩ := h0
-  refine ⟨h1, h2.trans ?_⟩
-  apply (Int.natCast_modEq_iff).mpr
-  show (_ + _ + _) % M ≡ (_ + _ + _) % M [MOD M]
-  refine Nat.ModEq.trans (Nat.mod_modEq _ _) (Nat.ModEq.trans ?_ (Nat.mod_modEq _ _).symm)
-  refine Nat.ModEq.add_left _ ?_
-  apply lsum_modEq
-  intro p hp
-  have hspec := (primesSeg_spec (S := 2 ^ (Nat.log2 ((pHi x K S s) / 2 - (pLo x Y S s) / 2) + 1))
-    (d := Nat.log2 ((pHi x K S s) / 2 - (pLo x Y S s) / 2) + 1) hPLp hkp
-    (le_trans hkpY (le_max_left _ _))
-    (le_trans (by unfold pHi; split_ifs <;> simp) hKk) (le_of_lt Nat.lt_log2_self)
-    (le_of_lt Nat.lt_log2_self)).2 p
-  obtain ⟨hpr, h1', h2'⟩ := hspec.mp hp
-  have hseg := (mem_seg_iff (x := x) (Y := Y) (K := K) hS1 hpr.pos).mpr ⟨h1', h2'⟩
-  have hd2 := Nat.lt_mul_div_succ ((x / p + 1) / 2) (show 0 < S by omega)
-  rw [hseg.2.2] at hd2
-  have hm : S * (s + 1) = s * S + S := by ring
-  have ht : (x / p + 1) / 2 - s * S ≤ S := by omega
-  exact (H2Query.qAns_spec hg hgM (le_trans ht hW) hcq).symm
 noncomputable def p2stepW (x Y K S W g M kp c C nC w : ℕ) (PLt PLp : List ℕ) (v : ℕ × ℕ) (s : ℕ) : ℕ × ℕ :=
   let T := segTab (Nat.mul s S) S PLt
   let ps := p2list x Y K S kp s PLp 0
@@ -3838,43 +3653,6 @@ end
 section
 open Finset
 namespace H2Phi
-theorem phi_const_of_no_primes {a b : ℕ} (hab : a ≤ b)
-    (h : ∀ p, a ≤ p → p < b → ¬ p.Prime) (z : ℕ) : Φ z b = Φ z a := by
-  induction b, hab using Nat.le_induction with
-  | base => rfl
-  | succ b hb ih =>
-    rw [phi_succ_of_not_prime (h b hb (by omega))]
-    exact ih (fun p h1 h2 => h p h1 (by omega))
-def DescPrimes : ℕ → List ℕ → Prop
-  | k, [] => ∀ p, p < k → ¬ p.Prime
-  | k, r :: t => r.Prime ∧ r < k ∧ (∀ p, r < p → p < k → ¬ p.Prime) ∧ DescPrimes r t
-def dfs (L : ℕ → ℕ → ℤ) (y : ℕ) : List ℕ → ℕ → ℕ → ℤ
-  | [], z, _ => z
-  | r :: t, z, n => dfs L y t z n -
-      (if y < n * r then L (z / r) r else dfs L y t (z / r) (n * r))
-theorem dfs_correct {L : ℕ → ℕ → ℤ} (hL : ∀ w r, L w r = Φ w r) (y : ℕ) :
-    ∀ (l : List ℕ) (k z n : ℕ), DescPrimes k l → dfs L y l z n = Φ z k := by
-  intro l
-  induction l with
-  | nil =>
-    intro k z n h
-    have hk : k ≤ 2 := by
-      by_contra hk
-      exact h 2 (by omega) Nat.prime_two
-    simp [dfs, phi_le_two z k hk]
-  | cons r t ih =>
-    intro k z n h
-    obtain ⟨hr, hrk, hgap, ht⟩ := h
-    have hchild : (if y < n * r then L (z / r) r else dfs L y t (z / r) (n * r)) =
-        Φ (z / r) r := by
-      split_ifs
-      · exact hL _ _
-      · exact ih r (z / r) (n * r) ht
-    rw [dfs, hchild, ih r z n ht,
-      phi_const_of_no_primes (show r + 1 ≤ k by omega)
-        (fun p h1 h2 => hgap p (by omega) h2) z]
-    have := phi_succ_of_prime hr z
-    omega
 theorem pi_assembly {x y K : ℕ} (hK : x < K ^ 2) (hK2 : (K - 1) ^ 2 ≤ x) (h2K : 2 ≤ K)
     (hy : x < (y + 1) ^ 3) (hyK : y + 1 ≤ K) :
     Φ x (y + 1) + ∑ p ∈ (Ico (y + 1) K).filter Nat.Prime, Nat.primeCounting (p - 1) +
@@ -3917,15 +3695,6 @@ section
 open Finset
 namespace H2Assemble
 open H2Phi H2Lmo H2Masks H2Enum H2Primes
-theorem primes_toFinset {y : ℕ} {PL : List ℕ} (hPL : PrimeList y PL) :
-    (range (y + 1)).filter Nat.Prime = PL.toFinset := by
-  ext p; simp only [mem_filter, mem_range, List.mem_toFinset, hPL.mem]; constructor
-  · rintro ⟨h1, h2⟩; exact ⟨h2, by omega⟩
-  · rintro ⟨h1, h2⟩; exact ⟨by omega, h1⟩
-theorem spec_eq {y : ℕ} {PL : List ℕ} (hPL : PrimeList y PL) (x : ℕ) :
-    Spec (y + 1) y x = (PL.map (fun r => Inner r (y + 1) y x)).sum := by
-  unfold Spec
-  rw [primes_toFinset hPL, List.sum_toFinset _ hPL.nodup]
 theorem master {x y K : ℕ} (hK : x < K ^ 2) (hK2 : (K - 1) ^ 2 ≤ x) (h2K : 2 ≤ K)
     (hy : x < (y + 1) ^ 3) (hyK : y + 1 ≤ K) (hy1 : 1 ≤ y) :
     ((1 + Nat.primeCounting x : ℕ) : ℤ) +
@@ -4073,30 +3842,6 @@ set_option maxRecDepth 100000 in
 def FLinc : incFrom FL 0 = true := by decide +kernel
 theorem sortedF (k : ℕ) : (filt k FL).Pairwise (· < ·) := by
   rw [filt_eq]; exact (incFrom_spec _ _ FLinc).2.filter _
-noncomputable def transK (x Y K M g c kp W C nC w : ℕ) (lt lp : List ℕ) : V → ℕ → V :=
-  p2stepW x Y K 262144 W g M kp c C nC w lt lp
-theorem blockK {x Y K M g c kt kp W C nC w s n : ℕ} {lt lp : List ℕ} {u v : V}
-    (ht : PrimeList (kt-1) lt) (hp : PrimeList (kp-1) lp)
-    (hkt : 3 ≤ kt) (hkp : 3 ≤ kp) (hkpY : kp ≤ Y) (hK : K ≤ kp^2)
-    (hcase : kt = Y ∨ (kt ≤ Y ∧ Y ≤ 2*(s*262144)+1 ∧ 2*((s+n)*262144) < kt^2))
-    (hg : 0 < g) (hW : 262144 ≤ g*2^W) (hw : C ≤ g*2^w) (hm : 2^g ≡ 1 [MOD M])
-    (hc : (c : ℤ) ≡ (Nat.primeCounting (Y-1) : ℤ) [ZMOD M])
-    (hx : x < Y^3) (hxK : (K-1)^2 ≤ x)
-    (hu : Q x Y K 262144 M s u) (hv : run (transK x Y K M g c kp W C nC w lt lp) s u n = v) :
-    Q x Y K 262144 M (s+n) v := by
-  rw [← hv]
-  apply run_ind hu
-  intro j hj z hz
-  apply p2_stepW (kt := kt) ht hkt (by omega) (by decide) hW hg hm hp hkp hkpY hK hc hx hxK hw hz _ rfl
-  rcases hcase with h | ⟨h1,h2,h3⟩
-  · exact Or.inl h
-  · apply Or.inr
-    refine ⟨h1, ?_, ?_⟩
-    · exact h2.trans (by gcongr; exact Nat.le_add_right s j)
-    · apply lt_of_le_of_lt _ h3
-      rw [← Nat.succ_mul]
-      gcongr
-      omega
 def remaining (x y K : ℕ) : ℤ :=
   Spec (y+1) y x + ∑ p ∈ (Ico (y+1) K).filter Nat.Prime, (Nat.primeCounting (x/p) : ℤ)
 theorem rank_identity {x y K : ℕ} (h1 : x < K^2) (h2 : (K-1)^2 ≤ x)
