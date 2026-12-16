@@ -1045,11 +1045,6 @@ theorem unpairBits_pairBits (x y : List Bool) : unpairBits (pairBits x y) = (x, 
     change unpairBits (true :: b :: pairBits bs y) = (b :: bs, y)
     simp [unpairBits, ih]
 
-theorem pairBits_injective {x₁ y₁ x₂ y₂ : List Bool}
-    (h : pairBits x₁ y₁ = pairBits x₂ y₂) : x₁ = x₂ ∧ y₁ = y₂ := by
-  have := congrArg unpairBits h
-  simpa using this
-
 theorem unpairBits_fst_length_le (z : List Bool) : (unpairBits z).1.length ≤ z.length := by
   match z with
   | [] => simp [unpairBits]
@@ -1086,30 +1081,6 @@ def decodeZ : List Bool → List Bool
   | false :: _ :: rest => decodeZ rest
   | _ => []
 
-theorem encodeZ_length (B : ℕ) (z : List Bool) (hz : z.length ≤ B) :
-    (encodeZ B z).length = 2 * B := by
-  simp [encodeZ, encodeChunk_length]
-  omega
-
-private lemma decodeZ_replicate_false (k : ℕ) : decodeZ (List.replicate (2 * k) false) = [] := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    have h : 2 * (k + 1) = 2 * k + 2 := by omega
-    rw [h, List.replicate_succ, List.replicate_succ]
-    simpa [decodeZ] using ih
-
-theorem decodeZ_encodeZ (B : ℕ) (z : List Bool) : decodeZ (encodeZ B z) = z := by
-  induction z generalizing B with
-  | nil =>
-    simpa [encodeZ, encodeChunk] using decodeZ_replicate_false B
-  | cons b bs ih =>
-    change decodeZ (true :: b :: (encodeChunk bs ++ List.replicate (2 * (B - (bs.length + 1))) false)) =
-      b :: bs
-    have h : B - (bs.length + 1) = (B - 1) - bs.length := by omega
-    rw [decodeZ, h]
-    exact congrArg (b :: ·) (ih (B - 1))
-
 theorem decodeZ_length_le (bs : List Bool) : (decodeZ bs).length ≤ bs.length := by
   match bs with
   | [] => simp [decodeZ]
@@ -1132,16 +1103,6 @@ theorem listToVec_ofFn {n : ℕ} (v : Fin n → Bool) : listToVec n (List.ofFn v
   funext i
   simp [listToVec, List.getD_eq_getElem?_getD]
 
-theorem ofFn_listToVec {n : ℕ} (l : List Bool) (hl : l.length = n) :
-    List.ofFn (listToVec n l) = l := by
-  apply List.ext_getElem
-  · simp [hl]
-  · intro i hi₁ hi₂
-    simp [listToVec, List.getD_eq_getElem?_getD, hi₂]
-
-/-! ### Concrete Straight-Line Boolean Circuits (`PHCircuit` & `PHMultiCircuit`) -/
-
-/-- A fan-in-2 Boolean gate referencing wire indices strictly below `w`. -/
 inductive PHGate (w : ℕ) where
   | const (b : Bool) : PHGate w
   | not (i : Fin w) : PHGate w
@@ -1180,59 +1141,6 @@ def evalWires {n s : ℕ} (gates : (k : Fin s) → PHGate (n + k.1))
         evalGate prev (gates ⟨m, hm⟩)
 
 /-- Stability of wire evaluation under adding more gates. -/
-theorem evalWires_lt {n s : ℕ} (gates : (k : Fin s) → PHGate (n + k.1))
-    (x : Fin n → Bool) {m₁ m₂ : ℕ} (h₁₂ : m₁ ≤ m₂) (hm₂ : m₂ ≤ s) (i : Fin (n + m₁)) :
-    evalWires gates x m₂ hm₂ ⟨i.1, by omega⟩ =
-      evalWires gates x m₁ (le_trans h₁₂ hm₂) i := by
-  induction m₂ with
-  | zero =>
-    have h0 : m₁ = 0 := Nat.eq_zero_of_le_zero h₁₂
-    subst h0
-    rfl
-  | succ m₂ ih =>
-    by_cases hEq : m₁ = m₂ + 1
-    · subst hEq
-      rfl
-    · have hle : m₁ ≤ m₂ := by omega
-      have hlt : i.1 < n + m₂ := by omega
-      simp only [evalWires, dif_pos hlt]
-      exact ih hle (Nat.le_of_succ_le hm₂)
-
-/-- Wire evaluation at an input wire `< n` returns the input bit. -/
-theorem evalWires_input {n s : ℕ} (gates : (k : Fin s) → PHGate (n + k.1))
-    (x : Fin n → Bool) {m : ℕ} (hm : m ≤ s) (i : Fin n) :
-    evalWires gates x m hm ⟨i.1, by omega⟩ = x i := by
-  simpa [evalWires] using evalWires_lt gates x (Nat.zero_le m) hm i
-
-/-- Wire evaluation at gate wire `n + k` equals `evalGate` on the previous `n + k` wires. -/
-theorem evalWires_gate {n s : ℕ} (gates : (k : Fin s) → PHGate (n + k.1))
-    (x : Fin n → Bool) {m : ℕ} (hm : m ≤ s) (k : Fin m) :
-    evalWires gates x m hm ⟨n + k.1, by omega⟩ =
-      evalGate (evalWires gates x k.1 (by omega)) (gates ⟨k.1, by omega⟩) := by
-  have hle : k.1 + 1 ≤ m := k.2
-  have hStep := evalWires_lt gates x hle hm ⟨n + k.1, by omega⟩
-  rw [hStep]
-  simp [evalWires]
-
-/-- Wire evaluation depends only on the gates at indices `< m`. -/
-theorem evalWires_congr {n s₁ s₂ : ℕ}
-    (gates₁ : (k : Fin s₁) → PHGate (n + k.1))
-    (gates₂ : (k : Fin s₂) → PHGate (n + k.1))
-    (x : Fin n → Bool) (m : ℕ) (hm₁ : m ≤ s₁) (hm₂ : m ≤ s₂)
-    (hEq : ∀ k : ℕ, (hk : k < m) → gates₁ ⟨k, by omega⟩ = gates₂ ⟨k, by omega⟩) :
-    evalWires gates₁ x m hm₁ = evalWires gates₂ x m hm₂ := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    funext i
-    simp only [evalWires]
-    have hPrev := ih (Nat.le_of_succ_le hm₁) (Nat.le_of_succ_le hm₂)
-      (fun k hk => hEq k (Nat.lt_succ_of_lt hk))
-    split_ifs with hlt
-    · exact congrFun hPrev ⟨i.1, hlt⟩
-    · rw [hPrev, hEq m (Nat.lt_succ_self m)]
-
-/-- A single-output straight-line Boolean circuit with `n` input bits and `s` gates. -/
 structure PHCircuit (n s : ℕ) where
   gates : (k : Fin s) → PHGate (n + k.1)
   out : Fin (n + s)
@@ -1252,65 +1160,12 @@ def PHMultiCircuit.evalMulti {n s m : ℕ} (c : PHMultiCircuit n s m) (x : Fin n
   fun j => evalWires c.gates x s le_rfl (c.outs j)
 
 /-- A language `L : List Bool → Bool` has polynomial-size circuits (`L ∈ P/poly`). -/
-def HasPolyCircuits (L : List Bool → Bool) : Prop :=
-  ∃ sPoly : Polynomial ℕ, ∀ n : ℕ, ∃ c : PHCircuit n (sPoly.eval n),
-    ∀ x : Fin n → Bool, c.eval x = L (List.ofFn x)
-
-/-- Fixed-width unary wire encoding of `i : Fin w` into `W` bits (`w ≤ W`). -/
-def encodeWire {w W : ℕ} (i : Fin w) : List Bool :=
-  List.ofFn fun k : Fin W => decide (k.1 < i.1)
-
-/-- Total decoder for `encodeWire` when `0 < w`. -/
 def decodeWire {w : ℕ} (hw : 0 < w) (l : List Bool) : Fin w :=
   ⟨min (l.count true) (w - 1), by omega⟩
 
-theorem encodeWire_length {w W : ℕ} (i : Fin w) : (encodeWire (W := W) i).length = W := by
-  simp [encodeWire]
-
-private lemma count_true_ofFn_lt {W : ℕ} (a : ℕ) (ha : a ≤ W) :
-    (List.ofFn fun k : Fin W => decide (k.1 < a)).count true = a := by
-  induction W generalizing a with
-  | zero =>
-    have h0 : a = 0 := Nat.eq_zero_of_le_zero ha
-    subst h0
-    simp
-  | succ W ih =>
-    rw [List.ofFn_succ, List.count_cons]
-    cases a with
-    | zero =>
-      have ih0 := ih 0 (Nat.zero_le W)
-      simp only [Nat.not_lt_zero, decide_false] at ih0 ⊢
-      simpa using ih0
-    | succ a =>
-      have h0 : decide ((0 : Fin (W + 1)).1 < a + 1) = true := by simp
-      have hSucc : (fun k : Fin W => decide (k.succ.1 < a + 1)) =
-          (fun k : Fin W => decide (k.1 < a)) := by
-        funext k; simp [Fin.val_succ]
-      rw [h0, hSucc, ih a (Nat.le_of_succ_le_succ ha)]
-      simp
-
-theorem decodeWire_encodeWire {w W : ℕ} (hw : 0 < w) (hW : w ≤ W) (i : Fin w) :
-    decodeWire hw (encodeWire (W := W) i) = i := by
-  apply Fin.ext
-  dsimp only [decodeWire, encodeWire]
-  rw [count_true_ofFn_lt i.1 (by omega)]
-  omega
-
-/-- Bit-width of a single encoded gate in a circuit with total wire count `W = n + s`. -/
 def gateEncLen (W : ℕ) : ℕ := 3 + 2 * W
 
 /-- Total bitstring encoding length of a `PHCircuit n s`. -/
-def circuitEncLen (n s : ℕ) : ℕ := s * gateEncLen (n + s) + (n + s)
-
-/-- Encode a single gate `g : PHGate w` (`w ≤ W`) into `3 + 2 * W` bits. -/
-def encodeGate {w W : ℕ} : PHGate w → List Bool
-  | .const false => [false, false, false] ++ List.replicate (2 * W) false
-  | .const true  => [false, false, true]  ++ List.replicate (2 * W) false
-  | .not i       => [false, true, false]  ++ encodeWire (W := W) i ++ List.replicate W false
-  | .and i j     => [true, false, false]  ++ encodeWire (W := W) i ++ encodeWire (W := W) j
-  | .or i j      => [true, true, false]   ++ encodeWire (W := W) i ++ encodeWire (W := W) j
-
-/-- Decode a gate `PHGate w` from a bitstring block of width `3 + 2 * W` (total for `0 < w`). -/
 def decodeGate {w : ℕ} (W : ℕ) (hw : 0 < w) (bs : List Bool) : PHGate w :=
   let b0 := bs.getD 0 false
   let b1 := bs.getD 1 false
@@ -1323,67 +1178,6 @@ def decodeGate {w : ℕ} (W : ℕ) (hw : 0 < w) (bs : List Bool) : PHGate w :=
   else if b0 && !b1 && !b2 then .and w1 w2
   else .or w1 w2
 
-theorem encodeGate_length {w W : ℕ} (g : PHGate w) :
-    (encodeGate (W := W) g).length = gateEncLen W := by
-  cases g with
-  | const b => cases b <;> simp [encodeGate, gateEncLen] <;> omega
-  | not i => simp [encodeGate, gateEncLen, encodeWire_length]; omega
-  | and i j => simp [encodeGate, gateEncLen, encodeWire_length]; omega
-  | or i j => simp [encodeGate, gateEncLen, encodeWire_length]; omega
-
-theorem decodeGate_encodeGate {w W : ℕ} (hw : 0 < w) (hW : w ≤ W) (g : PHGate w) :
-    decodeGate W hw (encodeGate (W := W) g) = g := by
-  cases g with
-  | const b =>
-    cases b <;> simp [encodeGate, decodeGate, List.getD_eq_getElem?_getD]
-  | not i =>
-    have hTake : ((encodeWire (W := W) i ++ List.replicate W false).take W) =
-        encodeWire (W := W) i := by
-      rw [List.take_left' (encodeWire_length i)]
-    simp only [decodeGate, encodeGate, List.getD_eq_getElem?_getD, List.cons_append,
-      List.nil_append, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
-      List.drop_succ_cons, List.drop_zero, Bool.not_false, Bool.not_true, Bool.and_true,
-      Bool.and_false, Bool.false_eq_true, ↓reduceIte, hTake]
-    exact congrArg PHGate.not (decodeWire_encodeWire hw hW i)
-  | and i j =>
-    have hTake1 : ((encodeWire (W := W) i ++ encodeWire (W := W) j).take W) =
-        encodeWire (W := W) i :=
-      List.take_left' (encodeWire_length i)
-    have hDrop2 : (true :: false :: false :: (encodeWire (W := W) i ++ encodeWire (W := W) j)).drop
-        (3 + W) = encodeWire (W := W) j := by
-      rw [Nat.add_comm 3 W, ← List.drop_drop]
-      simp [encodeWire_length]
-    have hTake2 : ((true :: false :: false :: (encodeWire (W := W) i ++ encodeWire (W := W) j)).drop
-        (3 + W)).take W = encodeWire (W := W) j := by
-      rw [hDrop2, List.take_of_length_le (by simp [encodeWire_length])]
-    simp only [decodeGate, encodeGate, List.getD_eq_getElem?_getD, List.cons_append,
-      List.nil_append, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
-      List.drop_succ_cons, List.drop_zero, Bool.not_false, Bool.not_true, Bool.and_true,
-      Bool.and_false, Bool.false_eq_true, ↓reduceIte, hTake1, hTake2]
-    rw [decodeWire_encodeWire hw hW i, decodeWire_encodeWire hw hW j]
-  | or i j =>
-    have hTake1 : ((encodeWire (W := W) i ++ encodeWire (W := W) j).take W) =
-        encodeWire (W := W) i :=
-      List.take_left' (encodeWire_length i)
-    have hDrop2 : (true :: true :: false :: (encodeWire (W := W) i ++ encodeWire (W := W) j)).drop
-        (3 + W) = encodeWire (W := W) j := by
-      rw [Nat.add_comm 3 W, ← List.drop_drop]
-      simp [encodeWire_length]
-    have hTake2 : ((true :: true :: false :: (encodeWire (W := W) i ++ encodeWire (W := W) j)).drop
-        (3 + W)).take W = encodeWire (W := W) j := by
-      rw [hDrop2, List.take_of_length_le (by simp [encodeWire_length])]
-    simp only [decodeGate, encodeGate, List.getD_eq_getElem?_getD, List.cons_append,
-      List.nil_append, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
-      List.drop_succ_cons, List.drop_zero, Bool.not_false, Bool.not_true, Bool.and_true,
-      Bool.and_false, Bool.false_eq_true, ↓reduceIte, hTake1, hTake2]
-    rw [decodeWire_encodeWire hw hW i, decodeWire_encodeWire hw hW j]
-
-/-- Encode a circuit `c : PHCircuit n s` (`0 < n`) into a bitstring of length `circuitEncLen n s`. -/
-def encodeCircuit {n s : ℕ} (c : PHCircuit n s) : List Bool :=
-  (List.ofFn fun k : Fin s => encodeGate (W := n + s) (c.gates k)).flatten ++
-    encodeWire (W := n + s) c.out
-
-/-- Decode any bitstring into a `PHCircuit n s` (total for `0 < n`). -/
 def decodeCircuit {n s : ℕ} (hn : 0 < n) (bs : List Bool) : PHCircuit n s where
   gates k :=
     let W := n + s
@@ -1394,71 +1188,6 @@ def decodeCircuit {n s : ℕ} (hn : 0 < n) (bs : List Bool) : PHCircuit n s wher
     let G := gateEncLen W
     decodeWire (by omega) ((bs.drop (s * G)).take W)
 
-private lemma length_flatten_ofFn_const {α : Type*} {s L : ℕ} (f : Fin s → List α)
-    (hf : ∀ k, (f k).length = L) : (List.ofFn f).flatten.length = s * L := by
-  induction s with
-  | zero => simp
-  | succ s ih =>
-    rw [List.ofFn_succ, List.flatten_cons, List.length_append, hf 0,
-      ih (fun k => f k.succ) (fun k => hf k.succ)]
-    ring
-
-private lemma drop_take_flatten_ofFn {α : Type*} {s L : ℕ} (f : Fin s → List α)
-    (hf : ∀ k, (f k).length = L) (tail : List α) (k : Fin s) :
-    (((List.ofFn f).flatten ++ tail).drop (k.1 * L)).take L = f k := by
-  induction s with
-  | zero => exact Fin.elim0 k
-  | succ s ih =>
-    rw [List.ofFn_succ, List.flatten_cons, List.append_assoc]
-    refine Fin.cases ?_ ?_ k
-    · simp [hf 0]
-    · intro k'
-      have hMul : (k'.succ.1) * L = L + k'.1 * L := by
-        simp [Fin.val_succ]; ring
-      have hDrop0 : (f 0 ++ ((List.ofFn fun i : Fin s => f i.succ).flatten ++ tail)).drop L =
-          (List.ofFn fun i : Fin s => f i.succ).flatten ++ tail := by
-        rw [← hf 0, List.drop_left]
-      rw [hMul, ← List.drop_drop, hDrop0]
-      exact ih (fun j => f j.succ) (fun j => hf j.succ) k'
-
-theorem encodeCircuit_length {n s : ℕ} (c : PHCircuit n s) :
-    (encodeCircuit c).length = circuitEncLen n s := by
-  simp only [encodeCircuit, circuitEncLen, List.length_append, encodeWire_length]
-  rw [length_flatten_ofFn_const _ (fun k => encodeGate_length (W := n + s) (c.gates k))]
-
-theorem decodeCircuit_encodeCircuit {n s : ℕ} (hn : 0 < n) (c : PHCircuit n s) :
-    decodeCircuit hn (encodeCircuit c) = c := by
-  cases c with
-  | mk gates out =>
-    dsimp only [decodeCircuit, encodeCircuit]
-    congr 1
-    · funext k
-      have hSlice := drop_take_flatten_ofFn
-        (f := fun j : Fin s => encodeGate (W := n + s) (gates j))
-        (hf := fun j => encodeGate_length (W := n + s) (gates j))
-        (tail := encodeWire (W := n + s) out)
-        k
-      rw [hSlice]
-      exact decodeGate_encodeGate (w := n + k.1) (W := n + s) (by omega) (by omega) (gates k)
-    · have hFlatLen :
-          (List.ofFn fun j : Fin s =>
-            encodeGate (W := n + s) (gates j)).flatten.length =
-          s * gateEncLen (n + s) :=
-        length_flatten_ofFn_const _ (fun j => encodeGate_length (W := n + s) (gates j))
-      have hDrop :
-          ((List.ofFn fun j : Fin s =>
-            encodeGate (W := n + s) (gates j)).flatten ++
-            encodeWire (W := n + s) out).drop (s * gateEncLen (n + s)) =
-          encodeWire (W := n + s) out := by
-        rw [← hFlatLen, List.drop_left]
-      rw [hDrop, List.take_of_length_le (by simp [encodeWire_length])]
-      exact decodeWire_encodeWire (w := n + s) (W := n + s) (by omega) le_rfl out
-
-/-!
-## Section 3: Polynomial-Time Predicate Abstraction and the Polynomial Hierarchy
--/
-
-/-- Every polynomial with `ℕ` coefficients is monotone on `ℕ`. -/
 theorem poly_eval_mono (p : Polynomial ℕ) {a b : ℕ} (h : a ≤ b) : p.eval a ≤ p.eval b := by
   rw [Polynomial.eval_eq_sum, Polynomial.eval_eq_sum]
   refine Finset.sum_le_sum fun i _ => ?_
@@ -1496,16 +1225,6 @@ noncomputable def klWitnessBoundPoly (p₁ p₂ : Polynomial ℕ) : Polynomial �
   p₂.comp (Polynomial.C 2 * Polynomial.X + Polynomial.C 2 + p₁)
 
 /-- Fixed query bitstring length `M(n) = 4 * n + 6 + 4 * p₁(n) + 4 * q(n)` for Karp–Lipton. -/
-noncomputable def klQueryLenPoly (p₁ p₂ : Polynomial ℕ) : Polynomial ℕ :=
-  Polynomial.C 4 * Polynomial.X + Polynomial.C 6 +
-    Polynomial.C 4 * p₁ + Polynomial.C 4 * klWitnessBoundPoly p₁ p₂
-
-theorem klQueryLenPoly_pos (p₁ p₂ : Polynomial ℕ) (n : ℕ) :
-    0 < (klQueryLenPoly p₁ p₂).eval n := by
-  simp [klQueryLenPoly]
-
-/-- Construct the fixed-length padded prefix query for Karp–Lipton self-reduction from
-`u = pairBits (pairBits (pairBits x encD) y) acc`. -/
 noncomputable def klPrefixQuery (p₁ p₂ : Polynomial ℕ) (u : List Bool) : List Bool :=
   let u2 := (unpairBits u).1
   let acc := (unpairBits u).2
@@ -1515,37 +1234,6 @@ noncomputable def klPrefixQuery (p₁ p₂ : Polynomial ℕ) (u : List Bool) : L
   let q := (klWitnessBoundPoly p₁ p₂).eval x.length
   pairBits (pairBits x (encodeZ (p₁.eval x.length) y)) (encodeZ (2 * q) (acc ++ [true]))
 
-theorem klPrefixQuery_length_exact (p₁ p₂ : Polynomial ℕ) (x encD y acc : List Bool)
-    (hy : y.length ≤ p₁.eval x.length)
-    (hacc : acc.length + 1 ≤ 2 * (klWitnessBoundPoly p₁ p₂).eval x.length) :
-    (klPrefixQuery p₁ p₂ (pairBits (pairBits (pairBits x encD) y) acc)).length =
-      (klQueryLenPoly p₁ p₂).eval x.length := by
-  simp only [klPrefixQuery, unpairBits_pairBits, pairBits_length]
-  rw [encodeZ_length _ y hy, encodeZ_length _ (acc ++ [true]) (by simp; omega)]
-  simp only [klQueryLenPoly, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
-    Polynomial.eval_X]
-  ring
-
-theorem klPrefixQuery_length_poly_bound (p₁ p₂ : Polynomial ℕ) :
-    ∃ Q : Polynomial ℕ, ∀ u : List Bool, (klPrefixQuery p₁ p₂ u).length ≤ Q.eval u.length := by
-  refine ⟨Polynomial.C 10 * Polynomial.X + Polynomial.C 8 +
-      Polynomial.C 4 * p₁ + Polynomial.C 4 * klWitnessBoundPoly p₁ p₂, fun u => ?_⟩
-  dsimp only [klPrefixQuery]
-  have hx : (unpairBits (unpairBits (unpairBits u).1).1).1.length ≤ u.length :=
-    le_trans (unpairBits_fst_length_le _)
-      (le_trans (unpairBits_fst_length_le _) (unpairBits_fst_length_le _))
-  have hy : (unpairBits (unpairBits u).1).2.length ≤ u.length :=
-    le_trans (unpairBits_snd_length_le _) (unpairBits_fst_length_le _)
-  have hacc : (unpairBits u).2.length ≤ u.length := unpairBits_snd_length_le _
-  have hp1 := poly_eval_mono p₁ hx
-  have hq := poly_eval_mono (klWitnessBoundPoly p₁ p₂) hx
-  simp only [pairBits_length, encodeZ, List.length_append, encodeChunk_length,
-    List.length_replicate, List.length_cons, List.length_nil,
-    Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X]
-  omega
-
-/-- Circuit Value Problem (`CVP`): given `u = pairBits (pairBits encD inp) tag`, decode
-`encD` as a `PHCircuit (mPoly(|tag|)) (sPoly(|tag|))` and evaluate it on `inp`. -/
 def cvpEval (mPoly sPoly : Polynomial ℕ) (hm : ∀ n, 0 < mPoly.eval n) (u : List Bool) : Bool :=
   let u1 := (unpairBits u).1
   let tag := (unpairBits u).2
@@ -2345,186 +2033,6 @@ private noncomputable def pairProdToPairBitsTM :
       omega }
 
 /-- Transcoder from raw `z : List Bool` to `bitEncode (unpairBits z)`. -/
-private noncomputable def pairBitsToPairProdTM :
-    TM2ComputableInPolyTime (id : List Bool → List Bool)
-      (bitEncode : List Bool × List Bool → List Bool) unpairBits := by
-  let tm : FinTM2 :=
-    { K := Fin 5
-      k₀ := 0
-      k₁ := 4
-      Γ := fun _ => Bool
-      Λ := Fin 5
-      main := 0
-      σ := BoolState
-      initialState := (none, none)
-      m := fun
-        | 0 => stmtUnpair 0 1 0 (some 1)
-        | 1 => stmtRevMove 1 2 1 (some 2)
-        | 2 =>
-            .pop 2 (fun _ o => (o, none))
-              (.branch (fun v => v.1.isSome)
-                (.push 3 (fun _ => true)
-                  (.push 3 (fun _ => true)
-                    (.push 3 (fun _ => true)
-                      (.push 3 (fun v => v.1.getD false)
-                        (.push 3 (fun _ => true)
-                          (.push 3 (fun _ => false)
-                            (.load (fun _ => (none, none)) (.goto fun _ => 2))))))))
-                (.push 3 (fun _ => false)
-                  (.load (fun _ => (none, none)) (.goto fun _ => 3))))
-        | 3 =>
-            .pop 0 (fun _ o => (o, none))
-              (.branch (fun v => v.1.isSome)
-                (.push 3 (fun _ => true)
-                  (.push 3 (fun v => v.1.getD false)
-                    (.push 3 (fun _ => false)
-                      (.load (fun _ => (none, none)) (.goto fun _ => 3)))))
-                (.load (fun _ => (none, none)) (.goto fun _ => 4)))
-        | 4 => stmtRevMove 3 4 4 none }
-  have hencX : ∀ (x acc : List Bool) (S : Fin 5 → List Bool),
-      EvalsToInTime tm.step
-        ⟨some 2, (none, none), Function.update (Function.update S 3 acc) 2 x⟩
-        (some ⟨some 3, (none, none),
-          Function.update (Function.update S 3 ((delimit (bitEncode x)).reverse ++ acc)) 2 []⟩)
-        (x.length + 1) := by
-    intro x
-    induction x with
-    | nil =>
-        intro acc S
-        have hstep : tm.step
-            ⟨some 2, (none, none), Function.update (Function.update S 3 acc) 2 []⟩ =
-            some ⟨some 3, (none, none),
-              Function.update (Function.update S 3 (false :: acc)) 2 []⟩ := by
-          simp only [FinTM2.step, TM2.step, tm, TM2.stepAux, Function.update_self,
-            List.head?_nil, Option.isSome_none, cond_false, List.tail_nil, Function.update_idem]
-          congr 1; congr 1
-          funext k; fin_cases k <;> simp
-        rw [delimit_bitEncode_nil]
-        exact evalsToInTime_step hstep (EvalsToInTime.refl _ _)
-    | cons b x ih =>
-        intro acc S
-        have hstep : tm.step
-            ⟨some 2, (none, none), Function.update (Function.update S 3 acc) 2 (b :: x)⟩ =
-            some ⟨some 2, (none, none),
-              Function.update (Function.update S 3
-                (false :: true :: b :: true :: true :: true :: acc)) 2 x⟩ := by
-          simp only [FinTM2.step, TM2.step, tm, TM2.stepAux, Function.update_self,
-            List.head?_cons, Option.isSome_some, cond_true, Option.getD_some, List.tail_cons,
-            Function.update_idem]
-          congr 1; congr 1
-          funext k; fin_cases k <;> simp
-        have hrest := ih (false :: true :: b :: true :: true :: true :: acc) S
-        have heq : (delimit (bitEncode x)).reverse ++
-              false :: true :: b :: true :: true :: true :: acc =
-            (delimit (bitEncode (b :: x))).reverse ++ acc := by
-          rw [delimit_bitEncode_cons]
-          simp [List.append_assoc]
-        rw [heq] at hrest
-        exact evalsToInTime_step hstep hrest
-  have hencY : ∀ (y acc : List Bool) (S : Fin 5 → List Bool),
-      EvalsToInTime tm.step
-        ⟨some 3, (none, none), Function.update (Function.update S 3 acc) 0 y⟩
-        (some ⟨some 4, (none, none),
-          Function.update (Function.update S 3 ((bitEncode y).reverse ++ acc)) 0 []⟩)
-        (y.length + 1) := by
-    intro y
-    induction y with
-    | nil =>
-        intro acc S
-        have hstep : tm.step
-            ⟨some 3, (none, none), Function.update (Function.update S 3 acc) 0 []⟩ =
-            some ⟨some 4, (none, none), Function.update (Function.update S 3 acc) 0 []⟩ := by
-          simp only [FinTM2.step, TM2.step, tm, TM2.stepAux, Function.update_self,
-            List.head?_nil, Option.isSome_none, cond_false, List.tail_nil, Function.update_idem]
-          rfl
-        rw [bitEncode_listBool_nil, List.reverse_nil, List.nil_append]
-        exact evalsToInTime_step hstep (EvalsToInTime.refl _ _)
-    | cons b y ih =>
-        intro acc S
-        have hstep : tm.step
-            ⟨some 3, (none, none), Function.update (Function.update S 3 acc) 0 (b :: y)⟩ =
-            some ⟨some 3, (none, none),
-              Function.update (Function.update S 3 (false :: b :: true :: acc)) 0 y⟩ := by
-          simp only [FinTM2.step, TM2.step, tm, TM2.stepAux, Function.update_self,
-            List.head?_cons, Option.isSome_some, cond_true, Option.getD_some, List.tail_cons,
-            Function.update_idem]
-          congr 1; congr 1
-          funext k; fin_cases k <;> simp
-        have hrest := ih (false :: b :: true :: acc) S
-        have heq : (bitEncode y).reverse ++ false :: b :: true :: acc =
-            (bitEncode (b :: y)).reverse ++ acc := by
-          rw [bitEncode_listBool_cons]
-          simp [List.append_assoc]
-        rw [heq] at hrest
-        exact evalsToInTime_step hstep hrest
-  refine {
-    tm := tm
-    inputAlphabet := Equiv.refl Bool
-    outputAlphabet := Equiv.refl Bool
-    time := Polynomial.C 13 * Polynomial.X + Polynomial.C 6
-    outputsFun := fun z => by
-      let x := (unpairBits z).1
-      let y := (unpairBits z).2
-      have hinit : initList tm (List.map (Equiv.refl Bool).invFun z) =
-          ⟨some 0, (none, none),
-            Function.update (Function.update (fun _ => []) 1 []) 0 z⟩ := by
-        unfold initList; congr 1; funext k; fin_cases k <;> simp [tm]
-      have hhalt : haltList tm (List.map (Equiv.refl Bool).invFun (bitEncode (unpairBits z))) =
-          ⟨none, (none, none),
-            Function.update (Function.update (fun _ => []) 4 (bitEncode (x, y))) 3 []⟩ := by
-        unfold haltList; congr 1; funext k; fin_cases k <;> simp [tm, x, y]
-      have hp1 := evalsToInTime_unpair tm.m 0 1 (by decide) 0 (some 1) rfl z [] (fun _ => [])
-      simp only [List.append_nil] at hp1
-      have hm1 : Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 1 x.reverse) 0 y =
-          Function.update (Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 0 y) 2 []) 1 x.reverse := by
-        funext k; fin_cases k <;> simp
-      rw [hm1] at hp1
-      have hp2 := evalsToInTime_revMove tm.m 1 2 (by decide) 1 (some 2) rfl x.reverse []
-        (Function.update (fun _ => []) 0 y)
-      simp only [List.reverse_reverse, List.append_nil, List.length_reverse] at hp2
-      have hm2 : Function.update (Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 0 y) 2 x) 1 [] =
-          Function.update (Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 0 y) 3 []) 2 x := by
-        funext k; fin_cases k <;> simp
-      rw [hm2] at hp2
-      have hp3 := hencX x [] (Function.update (fun _ => []) 0 y)
-      simp only [List.append_nil] at hp3
-      have hm3 : Function.update (Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 0 y)
-            3 (delimit (bitEncode x)).reverse) 2 [] =
-          Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool))
-            3 (delimit (bitEncode x)).reverse) 0 y := by
-        funext k; fin_cases k <;> simp
-      rw [hm3] at hp3
-      have hp4 := hencY y (delimit (bitEncode x)).reverse (fun _ => [])
-      have hm4 : Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool))
-            3 ((bitEncode y).reverse ++ (delimit (bitEncode x)).reverse)) 0 [] =
-          Function.update (Function.update (fun _ : Fin 5 => ([] : List Bool)) 4 [])
-            3 (bitEncode (x, y)).reverse := by
-        funext k; fin_cases k <;> simp [bitEncode, toEncoding]
-      rw [hm4] at hp4
-      have hp5 := evalsToInTime_revMove tm.m 3 4 (by decide) 4 none rfl
-        (bitEncode (x, y)).reverse [] (fun _ => [])
-      simp only [List.reverse_reverse, List.append_nil, List.length_reverse] at hp5
-      have hchain := evalsTrans (evalsTrans (evalsTrans (evalsTrans hp1 hp2) hp3) hp4) hp5
-      rw [← hinit, ← hhalt] at hchain
-      refine evalsToInTime_mono hchain ?_
-      have hx : x.length ≤ z.length := unpairBits_fst_length_le z
-      have hy : y.length ≤ z.length := unpairBits_snd_length_le z
-      have hblen : (bitEncode (x, y)).length = 6 * x.length + 1 + 3 * y.length := by
-        change (delimit (bitEncode x) ++ bitEncode y).length = _
-        rw [List.length_append, length_delimit, bitEncode_listBool_length, bitEncode_listBool_length]
-        omega
-      simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
-        id_eq, hblen]
-      dsimp only [x, y] at hx hy ⊢
-      omega }
-
-/-- Bridge between `IsPolyTime` on `List Bool × List Bool → Bool` and `IsPolyTime` on `List Bool → Bool` via `pairBits`/`unpairBits`. -/
-theorem isPolyTime_prod_to_pairBits {R : List Bool × List Bool → Bool} (hR : IsPolyTime R) :
-    IsPolyTime (R ∘ unpairBits) := by
-  obtain ⟨mR⟩ := hR
-  obtain ⟨h1⟩ := TM2ComputableInPolyTime.comp bitToRawTM pairBitsToPairProdTM
-  exact TM2ComputableInPolyTime.comp h1 mR
-
 theorem isPolyTime_pairBits_to_prod {R : List Bool → Bool} (hR : IsPolyTime R) :
     IsPolyTime (fun p : List Bool × List Bool => R (pairBits p.1 p.2)) := by
   obtain ⟨mR⟩ := hR
@@ -6239,25 +5747,6 @@ theorem piOfSigmaCompl {L : Language} (h : Sigma2 M L) : Pi2 M (compl L) := by
   · rintro hn ⟨y, hy, hVall⟩
     obtain ⟨z, hz, hfalse⟩ := hn y hy
     exact hfalse (hVall z hz)
-
-theorem sigmaOfPiCompl {L : Language} (h : Pi2 M L) : Sigma2 M (compl L) := by
-  classical
-  obtain ⟨p, q, V, hV, h⟩ := h
-  refine ⟨p, q, _, M.negVerifier hV, fun x => ?_⟩
-  rw [compl_true, h]
-  simp only [neg_true]
-  constructor
-  · intro hn
-    apply Classical.byContradiction
-    intro hall
-    apply hn
-    intro y hy
-    apply Classical.byContradiction
-    intro hz
-    exact hall ⟨y, hy, fun z hbound htrue => hz ⟨z, hbound, htrue⟩⟩
-  · rintro ⟨y, hy, hfalse⟩ h
-    obtain ⟨z, hz, htrue⟩ := h y hy
-    exact hfalse z hz htrue
 
 private theorem pair_bound (p : B.Code) {x y : Bits} (hy : y.length ≤ B.eval p x.length) :
     (pairBits x y).length ≤ 2 * x.length + 2 + B.eval p x.length := by
