@@ -185,47 +185,6 @@ theorem le_ceil_of {n G : ℕ} (h : 10 * G + n ^ 2 ≤ n ^ 4 + 23) :
 
 /-! ### Injectivity helpers -/
 
-theorem inj_of_decode {n : ℕ} (g : ℕ → ℕ → ℕ) (dec : ℕ → ℕ × ℕ)
-    (hdec : ∀ i j, i < n → j < n → dec (nb n g i j) = (i, j)) :
-    ∀ i j i' j', i < n → j < n → i' < n → j' < n → nb n g i j = nb n g i' j' →
-      i = i' ∧ j = j' := by
-  intro i j i' j' hi hj hi' hj' he
-  have h1 := hdec i j hi hj
-  have h2 := hdec i' j' hi' hj'
-  rw [he, h2] at h1
-  exact ⟨(Prod.ext_iff.mp h1).1.symm, (Prod.ext_iff.mp h1).2.symm⟩
-
-/-- Lee-block pattern: `nb = 5 * K + r` with `r < 5`, and `(K, r)` determines the cell. -/
-theorem inj_of_block {n : ℕ} (g : ℕ → ℕ → ℕ) (K r : ℕ → ℕ → ℕ)
-    (hS : ∀ i j, i < n → j < n → nb n g i j = 5 * K i j + r i j)
-    (hr : ∀ i j, i < n → j < n → r i j < 5)
-    (hKr : ∀ i j i' j', i < n → j < n → i' < n → j' < n → K i j = K i' j' → r i j = r i' j' →
-      i = i' ∧ j = j') :
-    ∀ i j i' j', i < n → j < n → i' < n → j' < n → nb n g i j = nb n g i' j' →
-      i = i' ∧ j = j' := by
-  intro i j i' j' hi hj hi' hj' he
-  have e1 := hS i j hi hj
-  have e2 := hS i' j' hi' hj'
-  have r1 := hr i j hi hj
-  have r2 := hr i' j' hi' hj'
-  exact hKr i j i' j' hi hj hi' hj' (by omega) (by omega)
-
-/-- Shifted Lee-block pattern: `nb = h + 5 * K + r` with a constant offset `h` and `r < 5`. -/
-theorem inj_of_block_shift {n : ℕ} (g : ℕ → ℕ → ℕ) (h : ℕ) (K r : ℕ → ℕ → ℕ)
-    (hS : ∀ i j, i < n → j < n → nb n g i j = h + 5 * K i j + r i j)
-    (hr : ∀ i j, i < n → j < n → r i j < 5)
-    (hKr : ∀ i j i' j', i < n → j < n → i' < n → j' < n → K i j = K i' j' → r i j = r i' j' →
-      i = i' ∧ j = j') :
-    ∀ i j i' j', i < n → j < n → i' < n → j' < n → nb n g i j = nb n g i' j' →
-      i = i' ∧ j = j' := by
-  intro i j i' j' hi hj hi' hj' he
-  have e1 := hS i j hi hj
-  have e2 := hS i' j' hi' hj'
-  have r1 := hr i j hi hj
-  have r2 := hr i' j' hi' hj'
-  exact hKr i j i' j' hi hj hi' hj' (by omega) (by omega)
-
-/-- `nb` is additive in the grid. -/
 theorem nb_add (n : ℕ) (g1 g2 : ℕ → ℕ → ℕ) (i j : ℕ) :
     nb n (fun a b => g1 a b + g2 a b) i j = nb n g1 i j + nb n g2 i j := by
   simp only [nb]; split_ifs <;> omega
@@ -238,23 +197,6 @@ theorem decode_lin {K a b : ℕ} (hb : b < K) : (a * K + b) / K = a ∧ (a * K +
   · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
 
 /-- Row-major index with variable width `m` is injective. -/
-theorem idx_inj {m a t a' t' : ℕ} (ht : t < m) (ht' : t' < m) (h : a * m + t = a' * m + t') :
-    a = a' ∧ t = t' := by
-  have h1 := (decode_lin (a := a) ht).1
-  have h2 := (decode_lin (a := a') ht')
-  rw [h] at h1
-  have ha : a = a' := by rw [← h1, h2.1]
-  subst ha
-  exact ⟨rfl, by omega⟩
-
-/-- Row-major index bound with variable width `m`. -/
-theorem idx_lt {m a t A : ℕ} (ha : a < A) (ht : t < m) : a * m + t < A * m := by
-  have : (a + 1) * m ≤ A * m := Nat.mul_le_mul_right m ha
-  nlinarith
-
-/-! ### Main assembly -/
-
-/-- Everything reduces to three ℕ-level facts about `nb n g` on `range n × range n`. -/
 theorem assemble (n : ℕ) (hn : 0 < n) (g : ℕ → ℕ → ℕ) (T : Finset ℕ)
     (hinj : ∀ i j i' j', i < n → j < n → i' < n → j' < n → nb n g i j = nb n g i' j' →
       i = i' ∧ j = j')
@@ -490,31 +432,6 @@ theorem cen_mem_of_isCov {du dv i j : ℕ} {P : ℕ → ℕ → Bool}
 
 /-- Rectangular margin helper: if every protected center lies in `[M, n - M)` (`M ≥ 2`) and
 `gF = tile du dv` on `[M - 2, n - (M - 2))²`, then every covered cell has `nb n gF = Tres`! -/
-theorem cov_base_of_margin {n du dv M : ℕ} {P : ℕ → ℕ → Bool} {gF : ℕ → ℕ → ℕ}
-    (hM : 2 ≤ M)
-    (hP_box : ∀ ci cj, P ci cj = true →
-      M ≤ ci ∧ ci + M < n ∧ M ≤ cj ∧ cj + M < n ∧ (ci + du + 2 * (cj + dv)) % 5 = 0)
-    (hgF : ∀ a b, M - 2 ≤ a → a + (M - 2) < n → M - 2 ≤ b → b + (M - 2) < n →
-      gF a b = tile du dv a b)
-    {i j : ℕ} (hc : isCov du dv P i j = true) :
-    nb n gF i j = Tres du dv i j := by
-  have hcen := hP_box _ _ (cen_mem_of_isCov hc)
-  have hbounds : M - 1 ≤ i ∧ i + (M - 1) < n ∧ M - 1 ≤ j ∧ j + (M - 1) < n := by
-    unfold isCov at hc
-    unfold cenI cenJ at hcen
-    have hr : (i + du + 2 * (j + dv)) % 5 < 5 := Nat.mod_lt _ (by norm_num)
-    rcases (by omega : (i + du + 2 * (j + dv)) % 5 = 0 ∨ (i + du + 2 * (j + dv)) % 5 = 1 ∨
-        (i + du + 2 * (j + dv)) % 5 = 4 ∨ (i + du + 2 * (j + dv)) % 5 = 2 ∨
-        (i + du + 2 * (j + dv)) % 5 = 3) with h | h | h | h | h <;>
-      simp_all <;> omega
-  exact nb_eq_Tres_of_local (by omega) (by omega) (by omega) (by omega)
-    (hgF _ _ (by omega) (by omega) (by omega) (by omega))
-    (hgF _ _ (by omega) (by omega) (by omega) (by omega))
-    (hgF _ _ (by omega) (by omega) (by omega) (by omega))
-    (hgF _ _ (by omega) (by omega) (by omega) (by omega))
-    (hgF _ _ (by omega) (by omega) (by omega) (by omega))
-
-/-- Within the same Lee cross, `Tres` separates all 5 cells. -/
 def cenIr (a b : ℕ) : ℕ :=
   if (a + 2 * b) % 5 = 1 then (a + 4) % 5 else if (a + 2 * b) % 5 = 4 then (a + 1) % 5 else a
 def cenJr (a b : ℕ) : ℕ :=
@@ -875,222 +792,6 @@ theorem assemble_from_SU (n : ℕ) (hn : 0 < n) (du dv : ℕ)
 /-! ### Specialization 1: Complete Shifted 5-Blocks (`assemble_shifted_frame`)
 Zero sorting, zero `rk`, zero counting of `U` or `I`! -/
 
-theorem su_rank_of_shifted_blocks {SU : Finset ℕ} {h : ℕ}
-    (h_low : ∀ r < h, r ∈ SU)
-    (h_blk : ∀ v ∈ SU, h ≤ v → ∀ r < 5, h + 5 * ((v - h) / 5) + r ∈ SU) :
-    ∀ x ∈ SU, (SU.filter (· < x)).card % 5 = x % 5 := by
-  intro x hx
-  by_cases hxh : x < h
-  · have heq : SU.filter (· < x) = range x := by
-      ext y; simp only [Finset.mem_filter, Finset.mem_range]
-      exact ⟨fun hy => hy.2, fun hy => ⟨h_low y (by omega), hy⟩⟩
-    rw [heq, Finset.card_range]
-  · let q := (x - h) / 5
-    let r₀ := (x - h) % 5
-    have hx_eq : x = h + 5 * q + r₀ := by omega
-    have hr₀ : r₀ < 5 := Nat.mod_lt _ (by norm_num)
-    let Q_lt := (SU.filter (fun y => h ≤ y ∧ (y - h) / 5 < q)).image (fun y => (y - h) / 5)
-    let A := range h
-    let B := SU.filter (fun y => h ≤ y ∧ (y - h) / 5 < q)
-    let C := (range r₀).image (fun r => h + 5 * q + r)
-    have hpart : SU.filter (· < x) = A ∪ (B ∪ C) := by
-      ext y
-      simp only [Finset.mem_filter, Finset.mem_union, A, B, C, Finset.mem_range, Finset.mem_image]
-      constructor
-      · rintro ⟨hy, hlt⟩
-        by_cases hyh : y < h
-        · exact Or.inl hyh
-        · by_cases hyq : (y - h) / 5 < q
-          · exact Or.inr (Or.inl ⟨hy, by omega, hyq⟩)
-          · have hqe : (y - h) / 5 = q := by omega
-            exact Or.inr (Or.inr ⟨(y - h) % 5, by omega, by omega⟩)
-      · rintro (hy | ⟨hy, hyh, hyq⟩ | ⟨r, hr, rfl⟩)
-        · exact ⟨h_low y hy, by omega⟩
-        · exact ⟨hy, by omega⟩
-        · exact ⟨h_blk x hx (by omega) r (by omega), by omega⟩
-    have hdAB : Disjoint A (B ∪ C) := by
-      rw [Finset.disjoint_left]
-      intro y hyA hyBC
-      simp only [A, B, C, Finset.mem_range, Finset.mem_union, Finset.mem_filter,
-        Finset.mem_image] at hyA hyBC
-      rcases hyBC with ⟨_, hyh, _⟩ | ⟨r, _, rfl⟩ <;> omega
-    have hdBC : Disjoint B C := by
-      rw [Finset.disjoint_left]
-      intro y hyB hyC
-      simp only [B, C, Finset.mem_filter, Finset.mem_image, Finset.mem_range] at hyB hyC
-      obtain ⟨r, hr, rfl⟩ := hyC
-      have : (h + 5 * q + r - h) / 5 = q := by omega
-      omega
-    have hB_card : B.card = 5 * Q_lt.card := by
-      have hbij : (Q_lt ×ˢ range 5).card = B.card := by
-        apply Finset.card_bij (fun p _ => h + 5 * p.1 + p.2)
-        · rintro ⟨q', r⟩ hp
-          obtain ⟨hq', hr⟩ := Finset.mem_product.mp hp
-          obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hq'
-          obtain ⟨hyS, hyh, hyq⟩ := Finset.mem_filter.mp hy
-          have hr5 : r < 5 := Finset.mem_range.mp hr
-          exact Finset.mem_filter.mpr ⟨h_blk y hyS hyh r hr5, by omega, by omega⟩
-        · rintro ⟨q₁, r₁⟩ hp₁ ⟨q₂, r₂⟩ hp₂ heq
-          have hr₁ : r₁ < 5 := Finset.mem_range.mp (Finset.mem_product.mp hp₁).2
-          have hr₂ : r₂ < 5 := Finset.mem_range.mp (Finset.mem_product.mp hp₂).2
-          exact Prod.ext (by omega) (by omega)
-        · intro y hyB
-          obtain ⟨hyS, hyh, hyq⟩ := Finset.mem_filter.mp hyB
-          refine ⟨((y - h) / 5, (y - h) % 5), ?_, by omega⟩
-          exact Finset.mem_product.mpr ⟨Finset.mem_image.mpr ⟨y, hyB, rfl⟩,
-            Finset.mem_range.mpr (Nat.mod_lt _ (by norm_num))⟩
-      rw [← hbij, Finset.card_product, Finset.card_range, Nat.mul_comm]
-    have hC_card : C.card = r₀ := by
-      rw [Finset.card_image_of_injective _ (fun a b hab => by omega), Finset.card_range]
-    rw [hpart, Finset.card_union_of_disjoint hdAB, Finset.card_union_of_disjoint hdBC,
-      Finset.card_range, hB_card, hC_card]
-    omega
-
-/-- Top-level Shifted 5-Block Frame Theorem:
-Uncovered cells hit `{0 .. n^2 % 5 - 1}` plus complete shifted 5-blocks `{h + 5q .. h + 5q + 4}`! -/
-theorem assemble_shifted_frame (n : ℕ) (hn : 0 < n) (du dv : ℕ)
-    (P : ℕ → ℕ → Bool) (gF : ℕ → ℕ → ℕ)
-    (hP_in : ∀ ci cj, P ci cj = true →
-      0 < ci ∧ ci + 1 < n ∧ 0 < cj ∧ cj + 1 < n ∧ (ci + du + 2 * (cj + dv)) % 5 = 0)
-    (hP_base : ∀ i j, i < n → j < n → isCov du dv P i j = true →
-      nb n gF i j = Tres du dv i j)
-    (hU_inj : ∀ i j i' j', i < n → j < n → i' < n → j' < n →
-      isCov du dv P i j = false → isCov du dv P i' j' = false →
-      nb n gF i j = nb n gF i' j' → i = i' ∧ j = j')
-    (hU_lt : ∀ i j, i < n → j < n → isCov du dv P i j = false → nb n gF i j < n ^ 2)
-    (h_low : ∀ r < (n ^ 2) % 5,
-      ∃ i j, i < n ∧ j < n ∧ isCov du dv P i j = false ∧ nb n gF i j = r)
-    (h_blk : ∀ i j, i < n → j < n → isCov du dv P i j = false → (n ^ 2) % 5 ≤ nb n gF i j →
-      ∀ r < 5, ∃ i' j', i' < n ∧ j' < n ∧ isCov du dv P i' j' = false ∧
-        nb n gF i' j' = (n ^ 2) % 5 + 5 * ((nb n gF i j - (n ^ 2) % 5) / 5) + r)
-    (hbdry : 2 * bdry n gF ≤ 23) :
-    ∃ M : Fin n → Fin n → ℕ, IsValidGrid M ∧
-      gridSum M ≤ Nat.ceil (((n : ℚ) ^ 4 - (n : ℚ) ^ 2 + 14) / 10) := by
-  apply assemble_from_SU n hn du dv P gF hP_in hP_base hU_inj hU_lt _ hbdry
-  apply su_rank_of_shifted_blocks (h := (n ^ 2) % 5)
-  · intro r hr
-    obtain ⟨i, j, hi, hj, hc, heq⟩ := h_low r hr
-    exact Finset.mem_image.mpr ⟨(i, j), Finset.mem_filter.mpr
-      ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hi, Finset.mem_range.mpr hj⟩, hc⟩, heq⟩
-  · intro v hv hvh r hr
-    obtain ⟨⟨i, j⟩, hp, rfl⟩ := Finset.mem_image.mp hv
-    obtain ⟨hp1, hc⟩ := Finset.mem_filter.mp hp
-    obtain ⟨hi, hj⟩ := Finset.mem_product.mp hp1
-    obtain ⟨i', j', hi', hj', hc', heq⟩ := h_blk i j (Finset.mem_range.mp hi)
-      (Finset.mem_range.mp hj) hc hvh r hr
-    exact Finset.mem_image.mpr ⟨(i', j'), Finset.mem_filter.mpr
-      ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hi', Finset.mem_range.mpr hj'⟩, hc'⟩, heq⟩
-
-/-! ### Specialization 2: Explicit Rank Function (`assemble_rank_frame`) -/
-
-/-- Top-level Rank-Criterion Frame Theorem (handles staggered/interleaved bands!):
-Give `rk : ℕ → ℕ → ℕ` on uncovered cells bijecting `U_set` with `range u` (`rk < rk' → nb < nb'`)
-and `nb % 5 = rk % 5`! -/
-theorem assemble_rank_frame (n : ℕ) (hn : 0 < n) (du dv u : ℕ)
-    (P : ℕ → ℕ → Bool) (gF rk : ℕ → ℕ → ℕ)
-    (hP_in : ∀ ci cj, P ci cj = true →
-      0 < ci ∧ ci + 1 < n ∧ 0 < cj ∧ cj + 1 < n ∧ (ci + du + 2 * (cj + dv)) % 5 = 0)
-    (hP_base : ∀ i j, i < n → j < n → isCov du dv P i j = true →
-      nb n gF i j = Tres du dv i j)
-    (hrk_lt : ∀ i j, i < n → j < n → isCov du dv P i j = false → rk i j < u)
-    (hrk_surj : ∀ k < u, ∃ i j, i < n ∧ j < n ∧ isCov du dv P i j = false ∧ rk i j = k)
-    (hrk_inj : ∀ i j i' j', i < n → j < n → i' < n → j' < n →
-      isCov du dv P i j = false → isCov du dv P i' j' = false →
-      rk i j = rk i' j' → i = i' ∧ j = j')
-    (hrk_mono : ∀ i j i' j', i < n → j < n → i' < n → j' < n →
-      isCov du dv P i j = false → isCov du dv P i' j' = false →
-      rk i j < rk i' j' → nb n gF i j < nb n gF i' j')
-    (hrk_mod : ∀ i j, i < n → j < n → isCov du dv P i j = false →
-      nb n gF i j % 5 = rk i j % 5)
-    (hU_lt : ∀ i j, i < n → j < n → isCov du dv P i j = false → nb n gF i j < n ^ 2)
-    (hbdry : 2 * bdry n gF ≤ 23) :
-    ∃ M : Fin n → Fin n → ℕ, IsValidGrid M ∧
-      gridSum M ≤ Nat.ceil (((n : ℚ) ^ 4 - (n : ℚ) ^ 2 + 14) / 10) := by
-  have hU_inj : ∀ i j i' j', i < n → j < n → i' < n → j' < n →
-      isCov du dv P i j = false → isCov du dv P i' j' = false →
-      nb n gF i j = nb n gF i' j' → i = i' ∧ j = j' := by
-    intro i j i' j' hi hj hi' hj' hc hc' heq
-    rcases lt_trichotomy (rk i j) (rk i' j') with hlt | hrkeq | hgt
-    · have := hrk_mono i j i' j' hi hj hi' hj' hc hc' hlt; omega
-    · exact hrk_inj i j i' j' hi hj hi' hj' hc hc' hrkeq
-    · have := hrk_mono i' j' i j hi' hj' hi hj hc' hc hgt; omega
-  apply assemble_from_SU n hn du dv P gF hP_in hP_base hU_inj hU_lt _ hbdry
-  intro x hx
-  obtain ⟨⟨i, j⟩, hp, rfl⟩ := Finset.mem_image.mp hx
-  obtain ⟨hp1, hc⟩ := Finset.mem_filter.mp hp
-  dsimp only at hp1 hc ⊢
-  obtain ⟨hi, hj⟩ := Finset.mem_product.mp hp1
-  have hi' : i < n := Finset.mem_range.mp hi
-  have hj' : j < n := Finset.mem_range.mp hj
-  have hcard_eq : (((U_set n du dv P).image (fun p => nb n gF p.1 p.2)).filter
-      (· < nb n gF i j)).card = rk i j := by
-    let Ult := (U_set n du dv P).filter (fun p => rk p.1 p.2 < rk i j)
-    let Slt := ((U_set n du dv P).image (fun p => nb n gF p.1 p.2)).filter (· < nb n gF i j)
-    have h1 : Ult.card = Slt.card := by
-      apply Finset.card_bij (fun p _ => nb n gF p.1 p.2)
-      · intro p hpU
-        obtain ⟨hpS, hprk⟩ := Finset.mem_filter.mp hpU
-        obtain ⟨hpp, hpc⟩ := Finset.mem_filter.mp hpS
-        obtain ⟨hpi, hpj⟩ := Finset.mem_product.mp hpp
-        refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨p, hpS, rfl⟩, ?_⟩
-        exact hrk_mono p.1 p.2 i j (Finset.mem_range.mp hpi) (Finset.mem_range.mp hpj) hi' hj'
-          hpc hc hprk
-      · intro p₁ hp₁ p₂ hp₂ heq
-        obtain ⟨hpS₁, _⟩ := Finset.mem_filter.mp hp₁
-        obtain ⟨hpS₂, _⟩ := Finset.mem_filter.mp hp₂
-        obtain ⟨hpp₁, hpc₁⟩ := Finset.mem_filter.mp hpS₁
-        obtain ⟨hpp₂, hpc₂⟩ := Finset.mem_filter.mp hpS₂
-        obtain ⟨hpi₁, hpj₁⟩ := Finset.mem_product.mp hpp₁
-        obtain ⟨hpi₂, hpj₂⟩ := Finset.mem_product.mp hpp₂
-        obtain ⟨e1, e2⟩ := hU_inj p₁.1 p₁.2 p₂.1 p₂.2 (Finset.mem_range.mp hpi₁)
-          (Finset.mem_range.mp hpj₁) (Finset.mem_range.mp hpi₂) (Finset.mem_range.mp hpj₂)
-          hpc₁ hpc₂ heq
-        exact Prod.ext e1 e2
-      · intro y hy
-        obtain ⟨hyS, hylt⟩ := Finset.mem_filter.mp hy
-        obtain ⟨p, hpS, rfl⟩ := Finset.mem_image.mp hyS
-        obtain ⟨hpp, hpc⟩ := Finset.mem_filter.mp hpS
-        obtain ⟨hpi, hpj⟩ := Finset.mem_product.mp hpp
-        have hprk : rk p.1 p.2 < rk i j := by
-          rcases lt_trichotomy (rk p.1 p.2) (rk i j) with h | h | h
-          · exact h
-          · obtain ⟨e1, e2⟩ := hrk_inj p.1 p.2 i j (Finset.mem_range.mp hpi)
-              (Finset.mem_range.mp hpj) hi' hj' hpc hc h
-            rw [e1, e2] at hylt; omega
-          · have := hrk_mono i j p.1 p.2 hi' hj' (Finset.mem_range.mp hpi)
-              (Finset.mem_range.mp hpj) hc hpc h
-            omega
-        exact ⟨p, Finset.mem_filter.mpr ⟨hpS, hprk⟩, rfl⟩
-    have h2 : Ult.card = (range (rk i j)).card := by
-      apply Finset.card_bij (fun p _ => rk p.1 p.2)
-      · intro p hpU
-        exact Finset.mem_range.mpr (Finset.mem_filter.mp hpU).2
-      · intro p₁ hp₁ p₂ hp₂ heq
-        obtain ⟨hpS₁, _⟩ := Finset.mem_filter.mp hp₁
-        obtain ⟨hpS₂, _⟩ := Finset.mem_filter.mp hp₂
-        obtain ⟨hpp₁, hpc₁⟩ := Finset.mem_filter.mp hpS₁
-        obtain ⟨hpp₂, hpc₂⟩ := Finset.mem_filter.mp hpS₂
-        obtain ⟨hpi₁, hpj₁⟩ := Finset.mem_product.mp hpp₁
-        obtain ⟨hpi₂, hpj₂⟩ := Finset.mem_product.mp hpp₂
-        obtain ⟨e1, e2⟩ := hrk_inj p₁.1 p₁.2 p₂.1 p₂.2 (Finset.mem_range.mp hpi₁)
-          (Finset.mem_range.mp hpj₁) (Finset.mem_range.mp hpi₂) (Finset.mem_range.mp hpj₂)
-          hpc₁ hpc₂ heq
-        exact Prod.ext e1 e2
-      · intro k hk
-        have hkl : k < rk i j := Finset.mem_range.mp hk
-        obtain ⟨wi, wj, hwi, hwj, hwc, hwrk⟩ :=
-          hrk_surj k (lt_trans hkl (hrk_lt i j hi' hj' hc))
-        refine ⟨(wi, wj), ?_, hwrk⟩
-        exact Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr
-          ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hwi, Finset.mem_range.mpr hwj⟩, hwc⟩,
-          hwrk ▸ hkl⟩
-    rw [← h1, h2, Finset.card_range]
-  rw [hcard_eq, hrk_mod i j hi' hj' hc]
-
-/-! ### Specialization 3: Monotone Band Decomposition (`su_rank_of_bands`)
-Glues arbitrary disjoint bands (5-blocks, 10-cell interleaved strips, corner/midpoint clusters)
-with ZERO global rank counting! -/
-
 theorem su_rank_of_bands {SU : Finset ℕ} {h : ℕ} (band : ℕ → ℕ)
     (h_low : ∀ r < h, r ∈ SU)
     (h_mono : ∀ x ∈ SU, ∀ y ∈ SU, h ≤ x → x < y → band x ≤ band y)
@@ -1175,80 +876,6 @@ Zero double-quote characters, zero sorry, standard decide proofs only. -/
 
 namespace A340630Gadgets
 
-def f0g (a b : ℕ) : ℕ :=
-  if a = 0 ∧ b = 4 then 1 else if a = 1 ∧ b = 0 then 1 else if a = 1 ∧ b = 1 then 1 else
-  if a = 1 ∧ b = 4 then 2 else if a = 2 ∧ b = 1 then 1 else if a = 3 ∧ b = 2 then 3 else
-  if a = 3 ∧ b = 4 then 1 else 0
-
-def Tg (a b : ℕ) : ℕ :=
-  if a = 0 then (if b = 0 then 2 else if b = 1 then 1 else if b = 2 then 0 else if b = 3 then 1 else 3)
-  else if a = 1 then (if b = 0 then 4 else if b = 1 then 3 else if b = 2 then 1 else if b = 3 then 2 else 4)
-  else if a = 2 then (if b = 0 then 2 else if b = 1 then 2 else if b = 2 then 4 else if b = 3 then 0 else 3)
-  else if a = 3 then (if b = 0 then 1 else if b = 1 then 4 else if b = 2 then 3 else if b = 3 then 4 else 1)
-  else (if b = 0 then 0 else if b = 1 then 0 else if b = 2 then 3 else if b = 3 then 0 else 2)
-
-def tplMat8 (k r c : ℕ) : ℕ :=
-  if k = 0 then
-    if r = 0 then (if c = 1 then 3 else if c = 2 then 1 else if c = 4 then 1 else if c = 6 then 3 else 0)
-    else if r = 1 then (if c = 0 then 2 else if c = 3 then 3 else if c = 6 then 1 else 0)
-    else if r = 2 then (if c = 0 then 3 else if c = 2 then 2 else if c = 5 then 2 else if c = 6 then 1 else 0)
-    else if r = 3 then (if c = 0 then 1 else if c = 2 then 5 else if c = 3 then 1 else if c = 5 then 2 else if c = 7 then 1 else 0)
-    else if r = 4 then (if c = 0 then 1 else if c = 1 then 1 else if c = 2 then 1 else if c = 5 then 3 else if c = 6 then 2 else 0)
-    else if r = 5 then (if c = 1 then 1 else if c = 3 then 3 else if c = 7 then 3 else 0)
-    else if r = 6 then (if c = 0 then 2 else if c = 3 then 1 else if c = 4 then 1 else if c = 5 then 5 else 0)
-    else (if c = 0 then 3 else if c = 1 then 1 else if c = 2 then 1 else if c = 3 then 1 else 0)
-  else if k = 1 then
-    if r = 0 then (if c = 1 then 3 else if c = 3 then 1 else if c = 6 then 3 else 0)
-    else if r = 1 then (0)
-    else if r = 2 then (if c = 2 then 2 else 0)
-    else if r = 3 then (if c = 0 then 1 else if c = 2 then 3 else if c = 4 then 4 else if c = 5 then 1 else 0)
-    else if r = 4 then (if c = 0 then 1 else if c = 2 then 1 else 0)
-    else if r = 5 then (if c = 1 then 3 else if c = 3 then 1 else if c = 4 then 1 else if c = 6 then 3 else 0)
-    else if r = 6 then (if c = 3 then 1 else 0)
-    else (if c = 3 then 2 else 0)
-  else if k = 2 then
-    if r = 0 then (if c = 1 then 3 else if c = 3 then 3 else if c = 6 then 3 else 0)
-    else if r = 1 then (if c = 4 then 3 else 0)
-    else if r = 2 then (if c = 1 then 2 else if c = 2 then 3 else if c = 3 then 1 else if c = 5 then 2 else if c = 6 then 2 else 0)
-    else if r = 3 then (if c = 0 then 2 else if c = 2 then 2 else if c = 4 then 1 else if c = 5 then 2 else 0)
-    else if r = 4 then (if c = 0 then 1 else if c = 2 then 3 else if c = 4 then 2 else if c = 6 then 2 else 0)
-    else if r = 5 then (if c = 1 then 3 else if c = 3 then 2 else if c = 6 then 1 else if c = 7 then 4 else 0)
-    else if r = 6 then (if c = 1 then 2 else if c = 3 then 4 else if c = 5 then 2 else 0)
-    else (if c = 1 then 4 else if c = 3 then 1 else if c = 5 then 3 else if c = 6 then 2 else 0)
-  else if k = 3 then
-    if r = 0 then (if c = 1 then 3 else if c = 3 then 1 else if c = 6 then 3 else 0)
-    else if r = 1 then (if c = 4 then 2 else if c = 5 then 2 else if c = 6 then 1 else 0)
-    else if r = 2 then (if c = 2 then 2 else if c = 3 then 2 else 0)
-    else if r = 3 then (if c = 0 then 1 else if c = 2 then 2 else if c = 3 then 1 else if c = 4 then 2 else if c = 5 then 1 else if c = 7 then 2 else 0)
-    else if r = 4 then (if c = 0 then 1 else if c = 1 then 1 else if c = 2 then 2 else if c = 4 then 3 else if c = 5 then 2 else 0)
-    else if r = 5 then (if c = 1 then 1 else if c = 3 then 2 else if c = 4 then 3 else if c = 7 then 3 else 0)
-    else if r = 6 then (if c = 0 then 2 else if c = 3 then 1 else if c = 4 then 2 else if c = 5 then 2 else if c = 6 then 2 else 0)
-    else (if c = 0 then 3 else if c = 1 then 1 else if c = 2 then 1 else if c = 3 then 1 else if c = 5 then 2 else if c = 6 then 2 else 0)
-  else 0
-
-def tplGrid (k li lj : ℕ) : ℕ :=
-  if 8 ≤ li ∧ li < 16 ∧ 6 ≤ lj ∧ lj < 14 then tplMat8 k (li - 8) (lj - 6)
-  else f0g (li % 5) (lj % 5)
-
-def tplCrossSum (k li lj : ℕ) : ℕ :=
-  tplGrid k li lj + tplGrid k (li - 1) lj + tplGrid k (li + 1) lj
-    + tplGrid k li (lj - 1) + tplGrid k li (lj + 1)
-
-def tplCenI (li lj : ℕ) : ℕ :=
-  if (li + 2 * lj) % 5 = 1 then li - 1 else if (li + 2 * lj) % 5 = 4 then li + 1 else li
-def tplCenJ (li lj : ℕ) : ℕ :=
-  if (li + 2 * lj) % 5 = 2 then lj - 1 else if (li + 2 * lj) % 5 = 3 then lj + 1 else lj
-def isTplActCen (ci cj : ℕ) : Bool :=
-  decide (6 ≤ ci ∧ ci ≤ 17 ∧ 4 ≤ cj ∧ cj ≤ 15 ∧ (ci + 2 * cj) % 5 = 0)
-
-theorem tpl_exterior_no_leak : ∀ k : Fin 4, ∀ li lj : Fin 25,
-    2 ≤ li.val → li.val ≤ 22 → 2 ≤ lj.val → lj.val ≤ 22 →
-    isTplActCen (tplCenI li.val lj.val) (tplCenJ li.val lj.val) = false →
-    tplCrossSum k.val li.val lj.val = Tg (li.val % 5) (lj.val % 5) := by decide
-
-def tplCentersList : List (ℕ × ℕ) := [(6, 7), (6, 12), (7, 4), (7, 9), (7, 14), (8, 6), (8, 11), (9, 8), (9, 13), (10, 5), (10, 10), (10, 15), (11, 7), (11, 12), (12, 4), (12, 9), (12, 14), (13, 6), (13, 11), (14, 8), (14, 13), (15, 5), (15, 10), (15, 15), (16, 7), (16, 12), (17, 4), (17, 9), (17, 14)]
-def tplCenAt (idx : ℕ) : ℕ × ℕ := tplCentersList.getD idx (0, 0)
-
 def tplMnList (k : ℕ) : List ℕ :=
   if k = 0 then [0, 0, 0, 1, 0, 1, 1, 3, 1, 2, 2, 0, 4, 3, 0, 3, 2, 1, 4, 2, 1, 2, 3, 0, 2, 0, 0, 0, 0]
   else if k = 1 then [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0]
@@ -1261,22 +888,6 @@ def tplHmissList (k : ℕ) : List ℕ :=
   else [5, 5, 5, 5, 5, 5, 5, 5, 4, 5, 5, 5, 4, 5, 5, 4, 5, 5, 4, 5, 5, 4, 5, 5, 5, 5, 5, 5, 5]
 def tplMn (k idx : ℕ) : ℕ := (tplMnList k).getD idx 0
 def tplHmiss (k idx : ℕ) : ℕ := (tplHmissList k).getD idx 5
-def tplCrossPt (ci cj d : ℕ) : ℕ × ℕ :=
-  if d = 0 then (ci, cj) else if d = 1 then (ci + 1, cj) else if d = 4 then (ci - 1, cj)
-  else if d = 2 then (ci, cj + 1) else (ci, cj - 1)
-
-theorem tpl_centers_spec : ∀ k : Fin 4, ∀ idx : Fin 29,
-    tplMn k.val idx.val ≤ 5 ∧ tplHmiss k.val idx.val ≤ 5 ∧ tplHmiss k.val idx.val ≠ 0 ∧
-    (∀ d : Fin 5,
-      let p := tplCrossPt (tplCenAt idx.val).1 (tplCenAt idx.val).2 d.val
-      tplMn k.val idx.val ≤ tplCrossSum k.val p.1 p.2 ∧
-      tplCrossSum k.val p.1 p.2 < tplMn k.val idx.val + 6 ∧
-      tplCrossSum k.val p.1 p.2 ≠ tplMn k.val idx.val + tplHmiss k.val idx.val) ∧
-    (∀ d1 d2 : Fin 5,
-      let p1 := tplCrossPt (tplCenAt idx.val).1 (tplCenAt idx.val).2 d1.val
-      let p2 := tplCrossPt (tplCenAt idx.val).1 (tplCenAt idx.val).2 d2.val
-      tplCrossSum k.val p1.1 p1.2 = tplCrossSum k.val p2.1 p2.2 → d1 = d2) := by decide
-
 def univB (x : ℕ) : ℕ :=
   if x < 112 then if x < 56 then if x < 28 then if x < 14 then (if x < 7 then (if x < 3 then (if x < 1 then 0
   else (if x < 2 then 0 else 0)) else (if x < 5 then (if x < 4 then 0 else 0) else (if x < 6 then 0 else 0)))
@@ -2425,10 +2036,6 @@ open Finset
 
 /-! #### 1. Aligned Half-Open Intervals (`su_rank_of_aligned_intervals`) -/
 
-def intervalsSet : List (ℕ × ℕ) → Finset ℕ
-  | [] => ∅
-  | p :: ps => Finset.Ico p.1 p.2 ∪ intervalsSet ps
-
 def AlignedChain : ℕ → List (ℕ × ℕ) → Prop
   | _, [] => True
   | cur, p :: ps => cur ≤ p.1 ∧ p.1 < p.2 ∧ p.1 % 5 = cur % 5 ∧ AlignedChain p.2 ps
@@ -2436,79 +2043,6 @@ def AlignedChain : ℕ → List (ℕ × ℕ) → Prop
 def chainEnd : ℕ → List (ℕ × ℕ) → ℕ
   | cur, [] => cur
   | _, p :: ps => chainEnd p.2 ps
-
-theorem mem_intervalsSet_ge : ∀ {L : List (ℕ × ℕ)} {cur x : ℕ},
-    AlignedChain cur L → x ∈ intervalsSet L → cur ≤ x
-  | [], _, _, _, hx => by simp [intervalsSet] at hx
-  | p :: ps, cur, x, ⟨hcur, _, _, hps⟩, hx => by
-      simp only [intervalsSet, mem_union, mem_Ico] at hx
-      rcases hx with ⟨hp1, _⟩ | hxps
-      · omega
-      · have := mem_intervalsSet_ge hps hxps
-        omega
-
-theorem mem_intervalsSet_lt : ∀ {L : List (ℕ × ℕ)} {cur x : ℕ},
-    AlignedChain cur L → x ∈ intervalsSet L → x < chainEnd cur L
-  | [], _, _, _, hx => by simp [intervalsSet] at hx
-  | p :: ps, cur, x, ⟨_, hlt, _, hps⟩, hx => by
-      simp only [intervalsSet, mem_union, mem_Ico, chainEnd] at hx ⊢
-      rcases hx with ⟨_, hp2⟩ | hxps
-      · cases ps with
-        | nil => simpa [chainEnd] using hp2
-        | cons q qs =>
-            have hq : q.1 ∈ intervalsSet (q :: qs) := by
-              simp [intervalsSet, hps.2.1]
-            have h1 : p.2 ≤ q.1 := hps.1
-            have h2 : q.1 < chainEnd p.2 (q :: qs) := mem_intervalsSet_lt hps hq
-            omega
-      · exact mem_intervalsSet_lt hps hxps
-
-theorem intervalsSet_rank_aux : ∀ (L : List (ℕ × ℕ)) (cur : ℕ),
-    AlignedChain cur L →
-    ∀ x ∈ intervalsSet L, ((intervalsSet L).filter (· < x)).card % 5 = (x + 5 - cur % 5) % 5
-  | [], _, _, _, hx => by simp [intervalsSet] at hx
-  | p :: ps, cur, ⟨hcur, hlt, hmod, hps⟩, x, hx => by
-      simp only [intervalsSet, mem_union, mem_Ico] at hx
-      rcases hx with ⟨hp1, hp2⟩ | hxps
-      · have heq : (intervalsSet (p :: ps)).filter (· < x) = Finset.Ico p.1 x := by
-          ext y
-          simp only [intervalsSet, mem_filter, mem_union, mem_Ico]
-          constructor
-          · rintro (⟨⟨hy1, _⟩ | hyps, hyx⟩)
-            · exact ⟨hy1, hyx⟩
-            · have := mem_intervalsSet_ge hps hyps
-              omega
-          · rintro ⟨hy1, hyx⟩
-            exact ⟨Or.inl ⟨hy1, by omega⟩, hyx⟩
-        rw [heq, Nat.card_Ico]
-        omega
-      · have hxp2 : p.2 ≤ x := mem_intervalsSet_ge hps hxps
-        have hpart : (intervalsSet (p :: ps)).filter (· < x) =
-            Finset.Ico p.1 p.2 ∪ (intervalsSet ps).filter (· < x) := by
-          ext y
-          simp only [intervalsSet, mem_filter, mem_union, mem_Ico]
-          constructor
-          · rintro (⟨⟨hy1, hy2⟩ | hyps, hyx⟩)
-            · exact Or.inl ⟨hy1, hy2⟩
-            · exact Or.inr ⟨hyps, hyx⟩
-          · rintro (⟨hy1, hy2⟩ | ⟨hyps, hyx⟩)
-            · exact ⟨Or.inl ⟨hy1, hy2⟩, by omega⟩
-            · exact ⟨Or.inr hyps, hyx⟩
-        have hdisj : Disjoint (Finset.Ico p.1 p.2) ((intervalsSet ps).filter (· < x)) := by
-          rw [Finset.disjoint_left]
-          intro y _ hy2
-          simp only [mem_Ico, mem_filter] at *
-          have := mem_intervalsSet_ge hps hy2.1
-          omega
-        rw [hpart, Finset.card_union_of_disjoint hdisj, Nat.card_Ico]
-        have ih := intervalsSet_rank_aux ps p.2 hps x hxps
-        omega
-
-theorem su_rank_of_aligned_intervals {L : List (ℕ × ℕ)} (hL : AlignedChain 0 L) :
-    ∀ x ∈ intervalsSet L, ((intervalsSet L).filter (· < x)).card % 5 = x % 5 := by
-  intro x hx
-  have h := intervalsSet_rank_aux L 0 hL x hx
-  omega
 
 theorem AlignedChain.append {L₁ L₂ : List (ℕ × ℕ)} {cur : ℕ}
     (h1 : AlignedChain cur L₁) (h2 : AlignedChain (chainEnd cur L₁) L₂) :
@@ -2518,48 +2052,6 @@ theorem AlignedChain.append {L₁ L₂ : List (ℕ × ℕ)} {cur : ℕ}
   | cons p ps ih =>
       obtain ⟨hc, hlt, hm, hps⟩ := h1
       exact ⟨hc, hlt, hm, ih hps h2⟩
-
-theorem intervalsSet_append (L₁ L₂ : List (ℕ × ℕ)) :
-    intervalsSet (L₁ ++ L₂) = intervalsSet L₁ ∪ intervalsSet L₂ := by
-  induction L₁ with
-  | nil => simp [intervalsSet]
-  | cons p ps ih => simp [intervalsSet, ih, Finset.union_assoc]
-
-theorem intervalsSet_card : ∀ (L : List (ℕ × ℕ)) (cur : ℕ),
-    AlignedChain cur L →
-    (intervalsSet L).card = (L.map (fun p => p.2 - p.1)).sum
-  | [], _, _ => by simp [intervalsSet]
-  | p :: ps, cur, ⟨_, hlt, _, hps⟩ => by
-      have hdisj : Disjoint (Finset.Ico p.1 p.2) (intervalsSet ps) := by
-        rw [Finset.disjoint_left]
-        intro y hy1 hy2
-        simp only [mem_Ico] at hy1
-        have := mem_intervalsSet_ge hps hy2
-        omega
-      simp only [intervalsSet, List.map_cons, List.sum_cons]
-      rw [Finset.card_union_of_disjoint hdisj, Nat.card_Ico, intervalsSet_card ps p.2 hps]
-
-/-! #### 2. Pure-`ℕ` Template Multiplicity & Defect Pairing Identities -/
-
-theorem template_ab_props {c1 c2 c3 c4 : ℕ} (hmod : (c1 + 2 * c2 + 3 * c3 + 4 * c4) % 5 = 0) :
-    let b := (c4 + 4) / 5
-    let a := (c1 + 2 * c2 + 3 * c3 + 5 * b - c4) / 5
-    c4 ≤ 5 * b ∧
-    (c1 + 2 * c2 + 3 * c3 + 5 * b - c4) % 5 = 0 ∧
-    c1 ≤ 5 * a ∧
-    5 * a - c1 = 2 * c2 + 3 * c3 + 5 * b - c4 := by
-  dsimp only
-  refine ⟨by omega, by omega, by omega, by omega⟩
-
-theorem single_union_Ph {s h : ℕ} (hh1 : 1 ≤ h) (hh4 : h ≤ 4) (hhs : h ≤ s) :
-    ({s} : Finset ℕ) ∪ ((Finset.Ico (s - h) (s - h + 6)).erase (s - h + h)) =
-      Finset.Ico (s - h) (s - h + 6) ∧
-    Disjoint ({s} : Finset ℕ) ((Finset.Ico (s - h) (s - h + 6)).erase (s - h + h)) := by
-  have heq : s - h + h = s := by omega
-  rw [heq]
-  constructor
-  · exact Finset.insert_erase (Finset.mem_Ico.mpr ⟨by omega, by omega⟩)
-  · simp
 
 theorem P4_union_P1 (cur : ℕ) :
     ((Finset.Ico cur (cur + 6)).erase (cur + 4)) ∪
@@ -2639,32 +2131,6 @@ def allSlotCenters (t : Fin 4) : List (ℕ × ℕ × ℕ × ℕ) :=
   (defectList t 2).map (fun x => (2, x.1, x.2.1, x.2.2)) ++
   (defectList t 3).map (fun x => (3, x.1, x.2.1, x.2.2)) ++
   (defectList t 4).map (fun x => (4, x.1, x.2.1, x.2.2))
-
-def boxLeeCoords : List (ℕ × ℕ) :=
-  (List.range 12).flatMap fun di =>
-    (List.range 12).filterMap fun dj =>
-      let dr := 6 + di
-      let dc := 4 + dj
-      if (dr + 2 * dc) % 5 = 0 then some (dr, dc) else none
-
-theorem defect_counts :
-    (defectList 0 1).length = 0 ∧ (defectList 0 2).length = 1 ∧
-    (defectList 0 3).length = 0 ∧ (defectList 0 4).length = 2 ∧ (ordList 0).length = 26 ∧
-    (defectList 1 1).length = 0 ∧ (defectList 1 2).length = 0 ∧
-    (defectList 1 3).length = 1 ∧ (defectList 1 4).length = 3 ∧ (ordList 1).length = 25 ∧
-    (defectList 2 1).length = 5 ∧ (defectList 2 2).length = 0 ∧
-    (defectList 2 3).length = 0 ∧ (defectList 2 4).length = 0 ∧ (ordList 2).length = 24 ∧
-    (defectList 3 1).length = 0 ∧ (defectList 3 2).length = 0 ∧
-    (defectList 3 3).length = 0 ∧ (defectList 3 4).length = 5 ∧ (ordList 3).length = 24 := by
-  decide
-
-theorem allSlotCenters_coords_nodup (t : Fin 4) :
-    ((allSlotCenters t).map (fun e => (e.2.1, e.2.2.1))).Nodup := by
-  revert t; decide
-
-theorem allSlotCenters_coords_perm (t : Fin 4) :
-    ((allSlotCenters t).map (fun e => (e.2.1, e.2.2.1))).Perm boxLeeCoords := by
-  revert t; decide
 
 theorem allSlotCenters_bounds (t : Fin 4) :
     ∀ e ∈ allSlotCenters t,
@@ -2911,8 +2377,6 @@ def gLow (n bud i j : ℕ) : ℕ :=
   else f0 (i % 5) (j % 5)
 
 def g0 (n i j : ℕ) : ℕ := 16 * n * gCg n i j + gLow n (budOf n) i j
-
-theorem nbg_eq_nb (n : ℕ) (g : ℕ → ℕ → ℕ) (i j : ℕ) : nbg n g i j = nb n g i j := rfl
 
 theorem isCov0g_eq_isCov (n i j : ℕ) : isCov0g n i j = isCov 0 0 (P0g n) i j := by
   unfold isCov0g isCov; simp
