@@ -210,30 +210,6 @@ theorem pair_mask_iff {n : ℕ} (A : Finset (Fin n)) :
     have eq : A = {i,j} := encode_injective (e.trans (encode_pair i j lo.ne).symm)
     rw [eq,card_pair lo.ne]
 
-theorem power_of_two_iff {n : ℕ} (A : Finset (Fin n)) :
-    (encode A).isPowerOfTwo ↔ A.card = 1 := by
-  constructor
-  · rintro ⟨k,hk⟩
-    rw [← count_encode,hk,count,Nat.bitIndices_two_pow]
-    rfl
-  · intro h
-    obtain ⟨i,rfl⟩ := card_eq_one.mp h
-    exact ⟨i.val,by simp [encode]⟩
-
-theorem two_le_iff {n : ℕ} (A : Finset (Fin n)) :
-    2 ≤ A.card ↔ (encode A &&& (encode A - 1)) ≠ 0 := by
-  by_cases hz : encode A = 0
-  · have he := (encode_eq_zero A).mp hz
-    simp [he,encode]
-  · rw [ne_eq,Nat.and_sub_one_eq_zero_iff_isPowerOfTwo hz,power_of_two_iff]
-    have ha : A.card ≠ 0 := fun h => hz ((encode_eq_zero A).mpr (card_eq_zero.mp h))
-    omega
-
-theorem two_le_inter_iff {n : ℕ} (A B : Finset (Fin n)) :
-    2 ≤ (A ∩ B).card ↔
-      ((encode A &&& encode B) &&& ((encode A &&& encode B) - 1)) ≠ 0 := by
-  rw [two_le_iff,encode_inter]
-
 def permute (n : ℕ) (pos : ℕ → ℕ) (mask : ℕ) : ℕ :=
   (decode n mask).fold (· ||| ·) 0 (fun i => 2 ^ pos i.val)
 
@@ -656,32 +632,6 @@ theorem reaches_from {n : ℕ} {ι : Type*} (states : ι → Finset (Finset (Fin
     rfl
 
 /-- From the start transition of a line `b0` and one transition from a one-line state. -/
-theorem reaches_two {n : ℕ} {ι : Type*} (states : ι → Finset (Finset (Fin n))) (K L1 H1 : ℕ)
-    (start : ∀ B : Finset (Fin n), B.card = K → ∃ (j : ι) (e : Fin n ≃ Fin n),
-      states j = ({B} : Finset (Finset (Fin n))).image (Finset.map e.toEmbedding))
-    (step1 : ∀ (i : ι) (B : Finset (Fin n)), (states i).card ≤ 1 → L1 ≤ B.card → B.card ≤ H1 →
-      (∀ U ∈ states i, (B ∩ U).card ≤ 1) →
-      ∃ (j : ι) (e : Fin n ≃ Fin n),
-        states j = (insert B (states i)).image (Finset.map e.toEmbedding))
-    (b0 b1 : Finset (Fin n)) (h0 : b0.card = K) (l1 : L1 ≤ b1.card) (u1 : b1.card ≤ H1)
-    (lin : (b1 ∩ b0).card ≤ 1) :
-    ∃ (i : ι) (e : Fin n ≃ Fin n), states i = ({b0, b1} : Finset _).image (Finset.map e.toEmbedding) := by
-  classical
-  obtain ⟨i,e,hi⟩ := start b0 h0
-  have card1 : (states i).card ≤ 1 := by
-    rw [hi, Finset.image_singleton, Finset.card_singleton]
-  have fits : ∀ U ∈ states i, (b1.map e.toEmbedding ∩ U).card ≤ 1 := by
-    intro U hU
-    rw [hi, Finset.image_singleton, Finset.mem_singleton] at hU
-    rw [hU, ← Finset.map_inter, Finset.card_map]
-    exact lin
-  obtain ⟨j,g,hj⟩ := step1 i (b1.map e.toEmbedding) card1 (by simpa using l1) (by simpa using u1) fits
-  refine ⟨j, e.trans g, ?_⟩
-  rw [hj, hi, ← Finset.image_insert, Finset.image_image, Finset.pair_comm]
-  simp only [Function.comp_def, Finset.map_map]
-  rfl
-
-/-- A reached relabeling of all large lines, with coloured states, colours the family. -/
 theorem color_of_reached {n : ℕ} {ι : Type*} (states : ι → Finset (Finset (Fin n)))
     (colored : ∀ i, ∃ c : Finset (Fin n) → Fin n, ∀ A B,
       eligible (states i) A → eligible (states i) B → A ≠ B →
@@ -798,9 +748,6 @@ def rowQ (n L1 H1 M : ℕ) (T : Tree) (row : Row) : Bool :=
   (decide row.blocks.Nodup && row.blocks.all (· < (1 <<< n)) &&
     (row.extensions.map Prod.fst == cands n L1 H1 M row.blocks &&
       row.extensions.all (entryQ n T row.blocks))) && quickColor n row
-
-def startQ (n K : ℕ) (T : Tree) (ext : List (ℕ × ℕ × ℕ)) : Bool :=
-  ext.map Prod.fst == (gen [] n 0).filter (isIn K K) && ext.all (entryQ n T [])
 
 theorem count_clearN (k m : ℕ) : E19Mask.count (clearN k m) = E19Mask.count m - k := by
   induction k generalizing m with
@@ -1009,110 +956,6 @@ theorem tree_step {n L1 H1 M : ℕ} {T : Tree} (hL1 : 1 ≤ L1)
   rw [hd]
   congr 1
   simp [state, E19Mask.decode_encode]
-
-theorem tree_start {n K : ℕ} {T : Tree} {ext : List (ℕ × ℕ × ℕ)} (hK : 1 ≤ K)
-    (h : startQ n K T ext = true) (B : Finset (Fin n)) (hB : B.card = K) :
-    ∃ (j : InTree T) (e : Fin n ≃ Fin n),
-      state n j.val = ({B} : Finset (Finset (Fin n))).image (Finset.map e.toEmbedding) := by
-  classical
-  obtain ⟨keys,valid⟩ := Bool.and_eq_true_iff.mp h
-  have cand : E19Mask.encode B ∈ (gen [] n 0).filter (isIn K K) := by
-    apply List.mem_filter.mpr
-    refine ⟨mem_gen_zero (E19Mask.encode_lt B) (by simp [quickFits]), ?_⟩
-    rw [isIn_iff hK, E19Mask.count_encode, hB]
-    exact ⟨le_refl K, le_refl K⟩
-  rw [← beq_iff_eq.mp keys] at cand
-  obtain ⟨⟨b,j,w⟩,he,eq⟩ := List.mem_map.mp cand
-  change b = E19Mask.encode B at eq
-  subst b
-  have check := List.all_eq_true.mp valid _ he
-  have hb' : ∀ u ∈ [E19Mask.encode B], u < 2^n := fun u hu =>
-    (List.mem_singleton.mp hu) ▸ E19Mask.encode_lt B
-  obtain ⟨d,e,hd⟩ := entry_sound hb' check
-  refine ⟨d,e,?_⟩
-  rw [hd]
-  congr 1
-  simp [E19Mask.decode_encode]
-
-/-- Colouring from a checked bounded catalog. The family has a line `A0` of size `K`; its other
-large lines have size at most `M`; either it has no other large line, or it has one, `A1`, of
-size `L1..H1` (the first line added after `A0`). -/
-theorem solve2 {n K L1 H1 M : ℕ} (hn : 0 < n) (hK : 3 ≤ K) (hL1 : 3 ≤ L1) (T : Tree)
-    (ext : List (ℕ × ℕ × ℕ))
-    (hall : T.all (rowQ n L1 H1 M T) = true) (hstart : startQ n K T ext = true)
-    (H : Finset (Finset (Fin n))) (size : ∀ A ∈ H, 2 ≤ A.card)
-    (linear : ∀ A ∈ H, ∀ B ∈ H, A ≠ B → (A ∩ B).card ≤ 1)
-    (A0 : Finset (Fin n)) (hA0 : A0 ∈ H) (cA0 : A0.card = K)
-    (rest : ∀ A ∈ H, A ≠ A0 → 3 ≤ A.card → A.card ≤ M)
-    (first : (∃ A1 ∈ H, A1 ≠ A0 ∧ L1 ≤ A1.card ∧ A1.card ≤ H1) ∨
-      (∀ A ∈ H, A ≠ A0 → A.card < 3)) :
-    ∃ c : H → Fin n, ∀ A B : H, A ≠ B → (A.val ∩ B.val).Nonempty → c A ≠ c B := by
-  classical
-  have start := fun B hB => tree_start (T := T) (by omega) hstart B hB
-  have colored : ∀ i : InTree T, ∃ c : Finset (Fin n) → Fin n, ∀ A B,
-      E19Catalog.eligible (state n i.val) A → E19Catalog.eligible (state n i.val) B → A ≠ B →
-      (A ∩ B).Nonempty → c A ≠ c B := by
-    intro ⟨row,k,hk⟩
-    have q := Tree.all_get hall hk
-    simp only [rowQ, Bool.and_eq_true] at q
-    obtain ⟨⟨⟨_,hb⟩,_⟩,hc⟩ := q
-    refine row_colored hn row ?_ (quickColor_eq n row ▸ hc)
-    simpa [bounded, Nat.shiftLeft_eq] using hb
-  apply E19Catalog.color_of_reached (fun i : InTree T => state n i.val) colored H size linear
-  have mem0 : A0 ∈ H.filter (fun A => 3 ≤ A.card) := Finset.mem_filter.mpr ⟨hA0, by omega⟩
-  rcases first with ⟨A1, hA1, ne, l1, u1⟩ | none
-  · have mem1 : A1 ∈ H.filter (fun A => 3 ≤ A.card) := Finset.mem_filter.mpr ⟨hA1, by omega⟩
-    have two := E19Catalog.reaches_two (fun i : InTree T => state n i.val) K L1 H1 start
-      (fun i B c l u f => tree_step (by omega) hall i B (by rw [if_pos c]; exact ⟨l,u⟩) f)
-      A0 A1 cA0 l1 u1 (linear A1 hA1 A0 hA0 ne)
-    let R := ((H.filter (fun A => 3 ≤ A.card)).erase A0).erase A1
-    have eq : ({A0, A1} : Finset (Finset (Fin n))) ∪ R = H.filter (fun A => 3 ≤ A.card) := by
-      ext A
-      simp only [R, Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, Finset.mem_erase]
-      constructor
-      · rintro ((rfl|rfl)|⟨_,_,h⟩)
-        · exact mem0
-        · exact mem1
-        · exact h
-      · intro h
-        by_cases h0 : A = A0
-        · exact Or.inl (Or.inl h0)
-        · by_cases h1 : A = A1
-          · exact Or.inl (Or.inr h1)
-          · exact Or.inr ⟨h1, h0, h⟩
-    rw [← eq]
-    refine E19Catalog.reaches_from (fun i : InTree T => state n i.val) M
-      (fun i B c l u f => tree_step (by omega) hall i B (by rw [if_neg (by omega)]; exact ⟨l,u⟩) f)
-      {A0, A1} (Finset.card_pair ne.symm).ge two R ?_ ?_ ?_ ?_
-    · intro B hB
-      simp only [R, Finset.mem_erase] at hB
-      simp only [Finset.mem_insert, Finset.mem_singleton]
-      rintro (h|h)
-      · exact hB.2.1 h
-      · exact hB.1 h
-    · intro B hB
-      simp only [R, Finset.mem_erase, Finset.mem_filter] at hB
-      exact hB.2.2.2
-    · intro B hB
-      simp only [R, Finset.mem_erase, Finset.mem_filter] at hB
-      exact rest B hB.2.2.1 hB.2.1 hB.2.2.2
-    · rw [eq]
-      intro A hA B hB
-      exact linear A (Finset.mem_filter.mp hA).1 B (Finset.mem_filter.mp hB).1
-  · have eq : H.filter (fun A => 3 ≤ A.card) = {A0} := by
-      ext A
-      simp only [Finset.mem_filter, Finset.mem_singleton]
-      constructor
-      · rintro ⟨hA, h3⟩
-        by_contra h
-        have := none A hA h
-        omega
-      · rintro rfl
-        exact ⟨hA0, by omega⟩
-    rw [eq]
-    exact start A0 cA0
-
-/- Packed certificate rows: a row is one natural number (see the generator notes). -/
 
 def takeN (w : ℕ) : ℕ → ℕ → List ℕ
   | 0, _ => []
@@ -1468,211 +1311,14 @@ def pred (code : ℕ) (bl : List ℕ) (c : ℕ) : Bool :=
          | some w => (c &&& k) == (w &&& k)
          | none => false)
 
-def spred {n : ℕ} (code : ℕ) (Ws : List (Finset (Fin n))) (B : Finset (Fin n)) : Prop :=
-  match Ws with
-  | [] => False
-  | K :: rest =>
-    if code = 4 then B.card = 4
-    else B.card = 3 ∧
-      (if code = 0 then (B ∩ K).card = 1
-       else if code = 2 then Disjoint B K
-       else if code = 3 then (B ∩ K).card = 1 ∧ ∀ W ∈ rest, W.card = 3 → Disjoint (B ∩ K) W
-       else match (K :: rest)[code - 10]? with
-         | some W => B ∩ K = W ∩ K
-         | none => False)
-
-theorem pred_of_spred {n : ℕ} (e : Fin n ≃ Fin n) (code : ℕ) (Ws : List (Finset (Fin n)))
-    (B : Finset (Fin n)) (h : spred code Ws B) :
-    pred code (Ws.map fun A => E19Mask.encode (A.map e.toEmbedding))
-      (E19Mask.encode (B.map e.toEmbedding)) = true := by
-  have c3 : ∀ k : ℕ, 1 ≤ k → (isIn k k (E19Mask.encode (B.map e.toEmbedding)) = true ↔ B.card = k) :=
-    fun k hk => by rw [isIn_iff hk, E19Mask.count_encode, Finset.card_map]; omega
-  have one (K : Finset (Fin n)) : isIn 1 1 (E19Mask.encode (B.map e.toEmbedding) &&&
-      E19Mask.encode (K.map e.toEmbedding)) = true ↔ (B ∩ K).card = 1 := by
-    rw [← E19Mask.encode_inter, isIn_iff (le_refl 1), E19Mask.count_encode,
-      ← Finset.map_inter, Finset.card_map]
-    omega
-  match Ws, h with
-  | [], h => exact h.elim
-  | K :: rest, h =>
-    simp only [List.map_cons, pred]
-    simp only [spred] at h
-    by_cases h4 : code = 4
-    · rw [if_pos h4] at h ⊢
-      exact (c3 4 (by norm_num)).mpr h
-    rw [if_neg h4] at h ⊢
-    obtain ⟨hc, h⟩ := h
-    rw [Bool.and_eq_true]
-    refine ⟨(c3 3 (by norm_num)).mpr hc, ?_⟩
-    by_cases h0 : code = 0
-    · rw [if_pos h0] at h ⊢
-      exact (one K).mpr h
-    rw [if_neg h0] at h ⊢
-    by_cases h2 : code = 2
-    · rw [if_pos h2] at h ⊢
-      rw [disj_enc, Finset.disjoint_map]
-      exact h
-    rw [if_neg h2] at h ⊢
-    by_cases h3 : code = 3
-    · rw [if_pos h3] at h ⊢
-      rw [Bool.and_eq_true, one K, List.all_eq_true]
-      refine ⟨h.1, ?_⟩
-      intro w hw
-      obtain ⟨W, hW, rfl⟩ := List.mem_map.mp hw
-      rw [Bool.or_eq_true, Bool.not_eq_true']
-      by_cases hW3 : W.card = 3
-      · right
-        rw [← E19Mask.encode_inter, disj_enc, ← Finset.map_inter, Finset.disjoint_map]
-        exact h.2 W hW hW3
-      · left
-        rw [Bool.eq_false_iff]
-        intro hi
-        rw [isIn_iff (by norm_num), E19Mask.count_encode, Finset.card_map] at hi
-        omega
-    rw [if_neg h3] at h ⊢
-    rw [show (E19Mask.encode (K.map e.toEmbedding) ::
-        List.map (fun A => E19Mask.encode (A.map e.toEmbedding)) rest) =
-        (K :: rest).map (fun A => E19Mask.encode (A.map e.toEmbedding)) from rfl,
-      List.getElem?_map]
-    revert h
-    cases (K :: rest)[code - 10]? with
-    | none => intro h; exact h.elim
-    | some W =>
-      intro h
-      simp only [Option.map_some]
-      rw [beq_iff_eq, ← E19Mask.encode_inter, ← E19Mask.encode_inter, ← Finset.map_inter,
-        ← Finset.map_inter, h]
-
-def precands (n M code : ℕ) (bl : List ℕ) : List ℕ :=
-  (gen bl n 0).filter (fun c => isIn 3 M c && pred code bl c)
-
 def preEntry (n : ℕ) (pre : List Row) (bl : List ℕ) (t : ℕ × ℕ × ℕ) : Bool :=
   match pre[t.2.1]? with
   | none => false
   | some dst => permFull n t.2.2 &&
       (bl ++ [t.1]).map (E19Mask.permuteFast n (pos t.2.2)) == dst.blocks
 
-def preQ (n M P : ℕ) (codes : List ℕ) (pre : List Row) (T : Tree) (row : Row) : Bool :=
-  (row.blocks.all (· < (1 <<< n)) &&
-    row.extensions.map Prod.fst ==
-      precands n M (codes.getD (row.blocks.length - 1) 0) row.blocks) &&
-    row.extensions.all (fun t => if row.blocks.length < P then preEntry n pre row.blocks t
-      else entryQ n T row.blocks t)
-
 def startP (n K : ℕ) (pre : List Row) (ext : List (ℕ × ℕ × ℕ)) : Bool :=
   ext.map Prod.fst == (gen [] n 0).filter (isIn K K) && ext.all (preEntry n pre [])
-
-theorem preEntry_sound {n : ℕ} {pre : List Row} {bl : List ℕ} {c j w : ℕ}
-    (h : preEntry n pre bl (c,j,w) = true) :
-    ∃ dst ∈ pre, ∃ e : Fin n ≃ Fin n,
-      dst.blocks = (bl ++ [c]).map (E19Mask.permuteFast n (pos w)) ∧
-      ∀ i : Fin n, pos w i.val = (e i).val := by
-  unfold preEntry at h
-  split at h
-  · contradiction
-  · rename_i dst hd
-    obtain ⟨pw, heq⟩ := Bool.and_eq_true_iff.mp h
-    obtain ⟨e, hpos⟩ := witness_full pw
-    exact ⟨dst, List.mem_of_getElem? hd, e, (beq_iff_eq.mp heq).symm, hpos⟩
-
-theorem perm_enc {n w : ℕ} {e : Fin n ≃ Fin n} (hpos : ∀ i : Fin n, pos w i.val = (e i).val)
-    (A : Finset (Fin n)) :
-    E19Mask.permuteFast n (pos w) (E19Mask.encode A) = E19Mask.encode (A.map e.toEmbedding) := by
-  rw [E19Mask.permuteFast_eq, E19Mask.encode_map A e (pos w) hpos]
-
-theorem pre_start {n K : ℕ} {pre : List Row} {ext : List (ℕ × ℕ × ℕ)} (hK : 1 ≤ K)
-    (h : startP n K pre ext = true) (B : Finset (Fin n)) (hB : B.card = K) :
-    ∃ row ∈ pre, ∃ e : Fin n ≃ Fin n,
-      row.blocks = [B].map fun A => E19Mask.encode (A.map e.toEmbedding) := by
-  classical
-  obtain ⟨keys,valid⟩ := Bool.and_eq_true_iff.mp h
-  have cand : E19Mask.encode B ∈ (gen [] n 0).filter (isIn K K) := by
-    apply List.mem_filter.mpr
-    refine ⟨mem_gen_zero (E19Mask.encode_lt B) (by simp [quickFits]), ?_⟩
-    rw [isIn_iff hK, E19Mask.count_encode, hB]
-    exact ⟨le_refl K, le_refl K⟩
-  rw [← beq_iff_eq.mp keys] at cand
-  obtain ⟨⟨b,j,w⟩,he,eq⟩ := List.mem_map.mp cand
-  change b = E19Mask.encode B at eq
-  subst b
-  have check := List.all_eq_true.mp valid _ he
-  obtain ⟨dst, hdst, e, hd, hpos⟩ := preEntry_sound check
-  refine ⟨dst, hdst, e, ?_⟩
-  rw [hd]
-  simp [perm_enc hpos]
-
-theorem pre_step {n M P : ℕ} {codes : List ℕ} {pre : List Row} {T : Tree}
-    (hall : pre.all (preQ n M P codes pre T) = true) (row : Row) (hrow : row ∈ pre)
-    (Ws : List (Finset (Fin n))) (e : Fin n ≃ Fin n)
-    (hbl : row.blocks = Ws.map fun A => E19Mask.encode (A.map e.toEmbedding))
-    (B : Finset (Fin n)) (s3 : 3 ≤ B.card) (sM : B.card ≤ M)
-    (linear : ∀ U ∈ Ws, (B ∩ U).card ≤ 1)
-    (hp : spred (codes.getD (Ws.length - 1) 0) Ws B) :
-    (Ws.length < P → ∃ row' ∈ pre, ∃ e' : Fin n ≃ Fin n,
-      row'.blocks = (Ws ++ [B]).map fun A => E19Mask.encode (A.map e'.toEmbedding)) ∧
-    (P ≤ Ws.length → ∃ (d : InTree T) (e' : Fin n ≃ Fin n),
-      state n d.val = (Ws ++ [B]).toFinset.image (Finset.map e'.toEmbedding)) := by
-  classical
-  have q := List.all_eq_true.mp hall row hrow
-  simp only [preQ, Bool.and_eq_true] at q
-  obtain ⟨⟨hb,keys⟩,valid⟩ := q
-  have hlen : row.blocks.length = Ws.length := by rw [hbl, List.length_map]
-  have bound (u) (hu : u ∈ row.blocks) : u < 2^n := by
-    have := of_decide_eq_true (List.all_eq_true.mp hb u hu)
-    rwa [Nat.shiftLeft_eq, one_mul] at this
-  have lin' : ∀ U ∈ row.blocks.toFinset.image (E19Mask.decode n),
-      (B.map e.toEmbedding ∩ U).card ≤ 1 := by
-    intro U hU
-    obtain ⟨u, hu, rfl⟩ := Finset.mem_image.mp hU
-    rw [List.mem_toFinset, hbl, List.mem_map] at hu
-    obtain ⟨A, hA, rfl⟩ := hu
-    rw [E19Mask.decode_encode, ← Finset.map_inter, Finset.card_map]
-    exact linear A hA
-  have fitsB := fits_of_linear bound (B.map e.toEmbedding) lin'
-  have cand : E19Mask.encode (B.map e.toEmbedding) ∈
-      precands n M (codes.getD (row.blocks.length - 1) 0) row.blocks := by
-    apply List.mem_filter.mpr
-    refine ⟨mem_gen_zero (E19Mask.encode_lt _) fitsB, ?_⟩
-    rw [Bool.and_eq_true, isIn_iff (by norm_num), E19Mask.count_encode, Finset.card_map, hlen]
-    refine ⟨⟨s3, sM⟩, ?_⟩
-    rw [hbl]
-    exact pred_of_spred e _ Ws B hp
-  rw [← beq_iff_eq.mp keys] at cand
-  obtain ⟨⟨c,j,w⟩,he,eq⟩ := List.mem_map.mp cand
-  change c = E19Mask.encode (B.map e.toEmbedding) at eq
-  subst c
-  have check := List.all_eq_true.mp valid _ he
-  constructor
-  · intro hP
-    rw [if_pos (hlen ▸ hP)] at check
-    obtain ⟨dst, hdst, e2, hd, hpos⟩ := preEntry_sound check
-    refine ⟨dst, hdst, e.trans e2, ?_⟩
-    rw [hd, hbl]
-    simp only [List.map_append, List.map_map, List.map_cons, List.map_nil, Function.comp_def,
-      perm_enc hpos, Finset.map_map]
-    rfl
-  · intro hP
-    rw [if_neg (by omega)] at check
-    have bound' : ∀ u ∈ E19Mask.encode (B.map e.toEmbedding) :: row.blocks, u < 2^n :=
-      fun u hu => (List.mem_cons.mp hu).elim (fun h => h ▸ E19Mask.encode_lt _) (bound u)
-    obtain ⟨d, e2, hd⟩ := entry_sound bound' check
-    have hset : (E19Mask.encode (B.map e.toEmbedding) :: row.blocks).toFinset.image
-        (E19Mask.decode n) = (Ws ++ [B]).toFinset.image (Finset.map e.toEmbedding) := by
-      rw [hbl]
-      ext X
-      simp only [Finset.mem_image, List.mem_toFinset, List.mem_cons, List.mem_map,
-        List.mem_append, List.mem_nil_iff, or_false]
-      constructor
-      · rintro ⟨a, (rfl | ⟨A, hA, rfl⟩), rfl⟩
-        · exact ⟨B, Or.inr rfl, (E19Mask.decode_encode _).symm⟩
-        · exact ⟨A, Or.inl hA, (E19Mask.decode_encode _).symm⟩
-      · rintro ⟨A, (hA | rfl), rfl⟩
-        · exact ⟨_, Or.inr ⟨A, hA, rfl⟩, E19Mask.decode_encode _⟩
-        · exact ⟨_, Or.inl rfl, E19Mask.decode_encode _⟩
-    refine ⟨d, e.trans e2, ?_⟩
-    rw [hd, hset, Finset.image_image]
-    simp only [Function.comp_def, Finset.map_map]
-    rfl
 
 theorem not_mem_take {α : Type*} {ws : List α} (nd : ws.Nodup) (k : ℕ) (hk : k < ws.length) :
     ws[k] ∉ ws.take k := by
@@ -1689,46 +1335,6 @@ theorem take_succ_eq {α : Type*} (ws : List α) (k : ℕ) (hk : k < ws.length) 
   rfl
 
 /-- Following the witness chain from the start line `b`. -/
-theorem pre_chain {n K M P : ℕ} {codes : List ℕ} {pre : List Row} {T : Tree}
-    {ext : List (ℕ × ℕ × ℕ)}
-    (hK : 1 ≤ K) (hall : pre.all (preQ n M P codes pre T) = true)
-    (hstart : startP n K pre ext = true)
-    (b : Finset (Fin n)) (hb : b.card = K) (ws : List (Finset (Fin n)))
-    (hlen : ws.length = P) (hP : 1 ≤ P)
-    (size : ∀ B ∈ ws, 3 ≤ B.card ∧ B.card ≤ M)
-    (linear : ∀ k (hk : k < ws.length), ∀ U ∈ b :: ws.take k, (ws[k] ∩ U).card ≤ 1)
-    (hp : ∀ k (hk : k < ws.length), spred (codes.getD k 0) (b :: ws.take k) ws[k]) :
-    ∃ (d : InTree T) (e : Fin n ≃ Fin n),
-      state n d.val = (b :: ws).toFinset.image (Finset.map e.toEmbedding) := by
-  have claim : ∀ k, k < P → ∃ row ∈ pre, ∃ e : Fin n ≃ Fin n,
-      row.blocks = (b :: ws.take k).map fun A => E19Mask.encode (A.map e.toEmbedding) := by
-    intro k
-    induction k with
-    | zero =>
-      intro _
-      simpa using pre_start hK hstart b hb
-    | succ k ih =>
-      intro hk
-      obtain ⟨row, hrow, e, hbl⟩ := ih (by omega)
-      have hk' : k < ws.length := by omega
-      have l1 : (b :: ws.take k).length - 1 = k := by simp; omega
-      have := (pre_step hall row hrow (b :: ws.take k) e hbl ws[k]
-        (size _ (List.getElem_mem hk')).1 (size _ (List.getElem_mem hk')).2 (linear k hk')
-        (by rw [l1]; exact hp k hk')).1 (by simp; omega)
-      obtain ⟨row', hrow', e', hb'⟩ := this
-      refine ⟨row', hrow', e', ?_⟩
-      rw [hb', List.cons_append, take_succ_eq ws k hk']
-  obtain ⟨row, hrow, e, hbl⟩ := claim (P-1) (by omega)
-  have hk' : P - 1 < ws.length := by omega
-  have l1 : (b :: ws.take (P-1)).length - 1 = P - 1 := by simp; omega
-  have := (pre_step hall row hrow (b :: ws.take (P-1)) e hbl ws[P-1]
-    (size _ (List.getElem_mem hk')).1 (size _ (List.getElem_mem hk')).2 (linear _ hk')
-    (by rw [l1]; exact hp _ hk')).2 (by simp; omega)
-  obtain ⟨d, e', hd⟩ := this
-  refine ⟨d, e', ?_⟩
-  rw [hd, List.cons_append, take_succ_eq ws _ hk', show P - 1 + 1 = ws.length by omega,
-    List.take_length]
-
 theorem colored_of {n K M s f t r : ℕ} (hn : 0 < n) {T : Tree}
     (hall : T.all (rowD n K M s f t r T) = true) (i : InTree T) :
     ∃ c : Finset (Fin n) → Fin n, ∀ A B,
@@ -1772,61 +1378,6 @@ theorem finish {n K M s f t r : ℕ} (hn : 0 < n) (hK : 1 ≤ K) {T : Tree}
     (colored_of hn hall) H size linear reached
 
 /-- A leaf with a witness chain `ws` after the start line `b`. -/
-theorem solveW {n K M P s f t r : ℕ} (hn : 0 < n) (hK : 1 ≤ K) {codes : List ℕ} {pre : List Row}
-    {T : Tree} {ext : List (ℕ × ℕ × ℕ)}
-    (hpre : pre.all (preQ n M P codes pre T) = true) (hstart : startP n K pre ext = true)
-    (hall : T.all (rowD n K M s f t r T) = true)
-    (H : Finset (Finset (Fin n))) (size : ∀ A ∈ H, 2 ≤ A.card)
-    (linear : ∀ A ∈ H, ∀ B ∈ H, A ≠ B → (A ∩ B).card ≤ 1)
-    (b : Finset (Fin n)) (hbH : b ∈ H) (hb : b.card = K) (hb3 : 3 ≤ K)
-    (rest : ∀ A ∈ H, A ≠ b → 3 ≤ A.card → A.card ≤ M)
-    (hD : Dset K s f t r (H.filter fun A => 3 ≤ A.card))
-    (ws : List (Finset (Fin n))) (hlen : ws.length = P) (hP : 1 ≤ P)
-    (wsH : ∀ B ∈ ws, B ∈ H) (wsnd : (b :: ws).Nodup) (ws3 : ∀ B ∈ ws, 3 ≤ B.card)
-    (hp : ∀ k (hk : k < ws.length), spred (codes.getD k 0) (b :: ws.take k) ws[k]) :
-    ∃ c : H → Fin n, ∀ A B : H, A ≠ B → (A.val ∩ B.val).Nonempty → c A ≠ c B := by
-  classical
-  have bnot : b ∉ ws := (List.nodup_cons.mp wsnd).1
-  have wnd : ws.Nodup := (List.nodup_cons.mp wsnd).2
-  have base := pre_chain hK hpre hstart b hb ws hlen hP
-    (fun B hB => ⟨ws3 B hB, rest B (wsH B hB) (fun h => bnot (h ▸ hB)) (ws3 B hB)⟩)
-    (fun k hk U hU => by
-      have mk := List.getElem_mem hk
-      rcases List.mem_cons.mp hU with rfl | hU
-      · exact linear _ (wsH _ mk) _ hbH (fun h => bnot (h ▸ mk))
-      · exact linear _ (wsH _ mk) _ (wsH _ (List.mem_of_mem_take hU))
-          (fun h => not_mem_take wnd k hk (h ▸ hU)))
-    hp
-  refine finish hn hK hall H size linear b rest hD (b :: ws).toFinset
-    (List.mem_toFinset.mpr (List.mem_cons_self ..)) ?_ base
-  intro A hA
-  rcases List.mem_cons.mp (List.mem_toFinset.mp hA) with rfl | hA
-  · exact Finset.mem_filter.mpr ⟨hbH, by omega⟩
-  · exact Finset.mem_filter.mpr ⟨wsH A hA, ws3 A hA⟩
-
-/-- A leaf without witness lines. -/
-theorem solveD {n K M s f t r : ℕ} (hn : 0 < n) (hK : 1 ≤ K) {T : Tree} {ext : List (ℕ × ℕ × ℕ)}
-    (hstart : startQ n K T ext = true) (hall : T.all (rowD n K M s f t r T) = true)
-    (H : Finset (Finset (Fin n))) (size : ∀ A ∈ H, 2 ≤ A.card)
-    (linear : ∀ A ∈ H, ∀ B ∈ H, A ≠ B → (A ∩ B).card ≤ 1)
-    (b : Finset (Fin n)) (hbH : b ∈ H) (hb : b.card = K) (hb3 : 3 ≤ K)
-    (rest : ∀ A ∈ H, A ≠ b → 3 ≤ A.card → A.card ≤ M)
-    (hD : Dset K s f t r (H.filter fun A => 3 ≤ A.card)) :
-    ∃ c : H → Fin n, ∀ A B : H, A ≠ B → (A.val ∩ B.val).Nonempty → c A ≠ c B := by
-  classical
-  refine finish hn hK hall H size linear b rest hD {b} (Finset.mem_singleton_self _) ?_
-    (tree_start hK hstart b hb)
-  intro A hA
-  rw [Finset.mem_singleton.mp hA]
-  exact Finset.mem_filter.mpr ⟨hbH, by omega⟩
-
-theorem card_le_big {n : ℕ} (hn : n ≤ 12) (S : Finset (Finset (Fin n))) : S.card ≤ 4096 := by
-  have h1 := Finset.card_le_univ S
-  rw [Fintype.card_finset, Fintype.card_fin] at h1
-  have h2 : 2 ^ n ≤ 2 ^ 12 := Nat.pow_le_pow_right (by norm_num) hn
-  omega
-
-/-- The downward part of a leaf class, from bounds on the counts in a family with one `K`-line. -/
 theorem Dset_of {n K s f t r : ℕ} (L : Finset (Finset (Fin n))) (b : Finset (Fin n))
     (only : ∀ A ∈ L, 3 ≤ A.card → A.card = K → A = b)
     (hs : ∀ x ∈ b, ∀ S : Finset (Finset (Fin n)), (∀ a ∈ S, a ∈ L ∧ x ∈ a ∧ a.card = 3) →
@@ -3096,9 +2647,6 @@ private theorem free_ne {n : ℕ} {b g l : Finset (Fin n)} {y : Fin n}
   rintro rfl
   have : y ∈ g ∩ b := by rw [h]; exact Finset.mem_singleton_self y
   exact Finset.disjoint_left.mp dg (Finset.mem_inter.mp this).1 (Finset.mem_inter.mp this).2
-
-private theorem free_not {n : ℕ} {b g : Finset (Fin n)} {y : Fin n}
-    (dg : Disjoint g b) (hy : y ∈ b) : y ∉ g := fun h => Finset.disjoint_left.mp dg h hy
 
 theorem OMA.solution : OMA.R_Erdos19_erdos_19_R1_H1_R1_H2_R1_H1_R1_H4_R1_H4_R1_H4_R1.H3 := by
   intro L b hb hcard hle hbig hsize hlin _hcov hs hB hf ht
