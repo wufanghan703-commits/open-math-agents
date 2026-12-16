@@ -2692,40 +2692,6 @@ lemma re_pow_polar (w : ℂ) (k : ℕ) : (w ^ k).re = ‖w‖ ^ k * Real.cos (k 
 /-- **Interface for a fixed `N`, purely real form of (W)**: if for all `ss > 0`, `0 ≤ r < 1`, `θ`
 `N + 2 Σ_{k=1}^{N−1} (N−k) (Q_k(r² ss)/Q_k(ss)) r^k cos(kθ) > 0`, then main's conclusion holds for every configuration of
 `N` points (`r² = |a_j|²/|a_{j0}|²`, `θ` = angle between `a_j` and a max point `a_{j0}`). -/
-theorem main_of_Wtrig {N : ℕ} (hN : 2 ≤ N)
-    (hW : ∀ ss r θ : ℝ, 0 < ss → 0 ≤ r → r < 1 →
-      0 < (N : ℝ) + 2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) *
-        (coef N k (r ^ 2 * ss) / coef N k ss * r ^ k * Real.cos (k * θ))) :
-    ∀ a : Fin N → ℂ, (∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0) →
-    ∀ k : ℕ, 1 ≤ k → k < N → elementary a k = 0 := by
-  refine main_of_W hN (fun s0 s hs0 hs hlt w hw => ?_)
-  have hn2 : ‖w‖ ^ 2 = s * s0 := by rw [← Complex.normSq_eq_norm_sq]; exact hw
-  set r := ‖w‖ / s0 with hr
-  have hr0 : 0 ≤ r := div_nonneg (norm_nonneg _) hs0.le
-  have hwr : ‖w‖ = r * s0 := by rw [hr]; field_simp
-  have hsr : s = r ^ 2 * s0 := by
-    have h2 : (r * s0) ^ 2 = s * s0 := by rw [← hwr]; exact hn2
-    have : s * s0 = r ^ 2 * s0 * s0 := by rw [← h2]; ring
-    exact mul_right_cancel₀ hs0.ne' this
-  have hr1 : r < 1 := by
-    have h1 : r ^ 2 * s0 < 1 * s0 := by rw [← hsr, one_mul]; exact hlt
-    have h2 : r ^ 2 < 1 := lt_of_mul_lt_mul_right h1 hs0.le
-    nlinarith
-  have key := hW s0 r (Complex.arg w) hs0 hr0 hr1
-  rw [Wd_eq]
-  have hsum : ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * (coef N k s * (w ^ k).re / (coef N k s0 * s0 ^ k)) =
-      ∑ k ∈ Ico 1 N, ((N : ℝ) - k) *
-        (coef N k (r ^ 2 * s0) / coef N k s0 * r ^ k * Real.cos (k * Complex.arg w)) := by
-    refine Finset.sum_congr rfl (fun k hk => ?_)
-    rw [Finset.mem_Ico] at hk
-    have hc : 0 < coef N k s0 := coef_pos hk.2 hs0.le
-    have hp : 0 < s0 ^ k := pow_pos hs0 k
-    rw [re_pow_polar, hwr, mul_pow, ← hsr]
-    field_simp
-  rw [hsum]
-  exact key
-
-/-- **Pin identity** (every point can be a pin): if `a_i ≠ 0`, the diag-1 Fejér quantities seen from `i` sum to zero over `j ≠ i`. -/
 lemma pin_zero {N : ℕ} (hN : 2 ≤ N) (a : Fin N → ℂ) (i : Fin N)
     (hyp : ∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0)
     (hpos : 0 < Complex.normSq (a i)) :
@@ -2759,54 +2725,6 @@ lemma fejer_cos_nonneg (N : ℕ) (θ : ℝ) :
 
 /-- **Bounded-radius interface** (works for every `N`, e.g. `N ≥ 19` where (W) fails at large radius): if (W) holds for all max moduli
 `s0 ≤ S0`, then main's conclusion holds for every configuration with all `|a_j|² ≤ S0`. -/
-theorem main_of_Wtrig_le {N : ℕ} (hN : 2 ≤ N) (S0 : ℝ)
-    (hW : ∀ ss r θ : ℝ, 0 < ss → ss ≤ S0 → 0 ≤ r → r < 1 →
-      0 < (N : ℝ) + 2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) *
-        (coef N k (r ^ 2 * ss) / coef N k ss * r ^ k * Real.cos (k * θ))) :
-    ∀ a : Fin N → ℂ, (∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0) →
-    (∀ j, Complex.normSq (a j) ≤ S0) →
-    ∀ k : ℕ, 1 ≤ k → k < N → elementary a k = 0 := by
-  intro a hyp hS0 k hk1 hkN
-  obtain ⟨j0, -, hmax⟩ := Finset.exists_max_image Finset.univ (fun j => Complex.normSq (a j))
-    ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
-  by_cases hp : 0 < Complex.normSq (a j0)
-  · refine main_diag1 N a hyp j0 hp (fun j hj => ?_) k hk1 hkN
-    set s0 := Complex.normSq (a j0) with hs0def
-    set s := Complex.normSq (a j) with hsdef
-    set w := a j * (starRingEnd ℂ) (a j0) with hwdef
-    have hlt : s < s0 := lt_of_le_of_ne (hmax j (Finset.mem_univ _)) hj
-    have hw : Complex.normSq w = s * s0 := by rw [hwdef, map_mul, Complex.normSq_conj]
-    have hn2 : ‖w‖ ^ 2 = s * s0 := by rw [← Complex.normSq_eq_norm_sq]; exact hw
-    set r := ‖w‖ / s0 with hr
-    have hr0 : 0 ≤ r := div_nonneg (norm_nonneg _) hp.le
-    have hwr : ‖w‖ = r * s0 := by rw [hr]; field_simp
-    have hsr : s = r ^ 2 * s0 := by
-      have h2 : (r * s0) ^ 2 = s * s0 := by rw [← hwr]; exact hn2
-      have : s * s0 = r ^ 2 * s0 * s0 := by rw [← h2]; ring
-      exact mul_right_cancel₀ hp.ne' this
-    have hr1 : r < 1 := by
-      have h1 : r ^ 2 * s0 < 1 * s0 := by rw [← hsr, one_mul]; exact hlt
-      have h2 : r ^ 2 < 1 := lt_of_mul_lt_mul_right h1 hp.le
-      nlinarith
-    have key := hW s0 r (Complex.arg w) hp (hS0 j0) hr0 hr1
-    rw [Wd_eq]
-    have hsum : ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * (coef N k s * (w ^ k).re / (coef N k s0 * s0 ^ k)) =
-        ∑ k ∈ Ico 1 N, ((N : ℝ) - k) *
-          (coef N k (r ^ 2 * s0) / coef N k s0 * r ^ k * Real.cos (k * Complex.arg w)) := by
-      refine Finset.sum_congr rfl (fun k hk => ?_)
-      rw [Finset.mem_Ico] at hk
-      have hc : 0 < coef N k s0 := coef_pos hk.2 hp.le
-      have hpk : 0 < s0 ^ k := pow_pos hp k
-      rw [re_pow_polar, hwr, mul_pow, ← hsr]
-      field_simp
-    rw [hsum]
-    exact key
-  · have h0 : ∀ j, Complex.normSq (a j) = 0 := fun j =>
-      le_antisymm (le_trans (hmax j (Finset.mem_univ _)) (not_lt.mp hp)) (Complex.normSq_nonneg _)
-    exact equal_moduli_case a 0 le_rfl h0 hyp k hk1 hkN
-
-/-- **Modulus part of a pin is non-positive** (`M_i ≤ 0`): for a solution and any pin `i` with `a_i ≠ 0`, the diag-1 quantities minus their
-Fejér (equal-moduli) parts `N + 2Σ (N−k) cos(k θ_ij)` sum to a non-positive number. Basis of the weighted multi-pin certificate. -/
 lemma pin_M_nonpos {N : ℕ} (hN : 2 ≤ N) (a : Fin N → ℂ) (i : Fin N)
     (hyp : ∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0)
     (hpos : 0 < Complex.normSq (a i)) :
@@ -2941,158 +2859,12 @@ lemma cos_arg_conj (w : ℂ) (k : ℕ) :
   · rw [mul_neg, Real.cos_neg]
 
 /-- Fejér square `D(θ) = N + 2 Σ_{k=1}^{N−1} (N−k) cos kθ`. -/
-noncomputable def Dfej (N : ℕ) (θ : ℝ) : ℝ := N + 2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * θ)
-
-/-- **Pair form** (R8.1 (1)): `c_i Wd(i,j) + c_j Wd(j,i) = (c_i+c_j) D(θ) + 2 Σ_k (N−k) cos kθ (c_i(r_k−1) + c_j(1/r_k−1))`. -/
-lemma pair_form (N : ℕ) {si sj : ℝ} (hsi : 0 < si) (hsj : 0 < sj) (ai aj : ℂ)
-    (hai : Complex.normSq ai = si) (haj : Complex.normSq aj = sj) (ci cj : ℝ) :
-    ci * Wd N si sj (aj * (starRingEnd ℂ) ai) + cj * Wd N sj si (ai * (starRingEnd ℂ) aj) =
-      (ci + cj) * Dfej N (Complex.arg (aj * (starRingEnd ℂ) ai)) +
-      2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * Complex.arg (aj * (starRingEnd ℂ) ai)) *
-        (ci * (phi N k sj / phi N k si - 1) + cj * (phi N k si / phi N k sj - 1)) := by
-  have hw1 : Complex.normSq (aj * (starRingEnd ℂ) ai) = si * sj := by
-    rw [Complex.normSq_mul, Complex.normSq_conj, hai, haj, mul_comm]
-  have hw2 : Complex.normSq (ai * (starRingEnd ℂ) aj) = sj * si := by
-    rw [Complex.normSq_mul, Complex.normSq_conj, hai, haj, mul_comm]
-  have hconj : ai * (starRingEnd ℂ) aj = (starRingEnd ℂ) (aj * (starRingEnd ℂ) ai) := by
-    rw [map_mul, Complex.conj_conj, mul_comm]
-  rw [Wd_phi N hsi hsj _ hw1, Wd_phi N hsj hsi _ hw2, hconj]
-  simp only [cos_arg_conj]
-  unfold Dfej
-  set θ := Complex.arg (aj * (starRingEnd ℂ) ai)
-  have e : ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * θ) *
-        (ci * (phi N k sj / phi N k si - 1) + cj * (phi N k si / phi N k sj - 1)) =
-      ci * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * (phi N k sj / phi N k si * Real.cos (k * θ)) +
-      cj * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * (phi N k si / phi N k sj * Real.cos (k * θ)) -
-      (ci + cj) * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * θ) := by
-    rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl (fun k _ => by ring)
-  rw [e]
-  ring
-
-/-- `c_i(e^h−1) + c_j(e^{−h}−1) = (c_i+c_j)(cosh h − 1) − (c_j−c_i) sinh h`. -/
-lemma Y_id (ci cj h : ℝ) :
-    ci * (Real.exp h - 1) + cj * (Real.exp (-h) - 1) = (ci + cj) * (Real.cosh h - 1) - (cj - ci) * Real.sinh h := by
-  rw [Real.cosh_eq, Real.sinh_eq]
-  ring
-
-lemma ratio_exp {p q : ℝ} (hp : 0 < p) (hq : 0 < q) :
-    p / q = Real.exp (Real.log p - Real.log q) ∧ q / p = Real.exp (-(Real.log p - Real.log q)) := by
-  constructor
-  · rw [Real.exp_sub, Real.exp_log hp, Real.exp_log hq]
-  · rw [neg_sub, Real.exp_sub, Real.exp_log hp, Real.exp_log hq]
-
-/-- `h_k(i,j) = log φ_k(s_j) − log φ_k(s_i)`. -/
 noncomputable def hk {N : ℕ} (a : Fin N → ℂ) (k : ℕ) (i j : Fin N) : ℝ :=
   Real.log (phi N k (Complex.normSq (a j))) - Real.log (phi N k (Complex.normSq (a i)))
 
 /-- **T IN PAIR FORM VANISHES** (R8.1 step (1)): for a solution with all `a_j ≠ 0` and ANY weights `c`,
 `Σ_i Σ_{j≠i} [ (c_i+c_j) D(θ_ij) + 2 Σ_k (N−k) cos(kθ_ij) ((c_i+c_j)(cosh h_k − 1) − (c_j−c_i) sinh h_k) ] = 0`,
 `θ_ij = arg(a_j ā_i)`, `h_k = log φ_k(|a_j|²) − log φ_k(|a_i|²)`. -/
-theorem T_pair_zero {N : ℕ} (hN : 2 ≤ N) (a : Fin N → ℂ)
-    (hyp : ∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0)
-    (hpos : ∀ i, 0 < Complex.normSq (a i)) (c : Fin N → ℝ) :
-    ∑ i, ∑ j ∈ univ.erase i,
-      ((c i + c j) * Dfej N (Complex.arg (a j * (starRingEnd ℂ) (a i))) +
-       2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * Complex.arg (a j * (starRingEnd ℂ) (a i))) *
-         ((c i + c j) * (Real.cosh (hk a k i j) - 1) - (c j - c i) * Real.sinh (hk a k i j))) = 0 := by
-  have h0 := wpin_zero hN a hyp hpos c
-  simp only [Finset.mul_sum] at h0
-  rw [pair_symm] at h0
-  have key : ∀ i, ∀ j ∈ univ.erase i,
-      (c i * Wd N (Complex.normSq (a i)) (Complex.normSq (a j)) (a j * (starRingEnd ℂ) (a i)) +
-        c j * Wd N (Complex.normSq (a j)) (Complex.normSq (a i)) (a i * (starRingEnd ℂ) (a j))) / 2 =
-      ((c i + c j) * Dfej N (Complex.arg (a j * (starRingEnd ℂ) (a i))) +
-       2 * ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * Complex.arg (a j * (starRingEnd ℂ) (a i))) *
-         ((c i + c j) * (Real.cosh (hk a k i j) - 1) - (c j - c i) * Real.sinh (hk a k i j))) / 2 := by
-    intro i j _
-    rw [pair_form N (hpos i) (hpos j) (a i) (a j) rfl rfl (c i) (c j)]
-    have hs : ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * Complex.arg (a j * (starRingEnd ℂ) (a i))) *
-          (c i * (phi N k (Complex.normSq (a j)) / phi N k (Complex.normSq (a i)) - 1) +
-            c j * (phi N k (Complex.normSq (a i)) / phi N k (Complex.normSq (a j)) - 1)) =
-        ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * Real.cos (k * Complex.arg (a j * (starRingEnd ℂ) (a i))) *
-          ((c i + c j) * (Real.cosh (hk a k i j) - 1) - (c j - c i) * Real.sinh (hk a k i j)) := by
-      refine Finset.sum_congr rfl (fun k hk' => ?_)
-      have hkN : k < N := (Finset.mem_Ico.mp hk').2
-      obtain ⟨r1, r2⟩ := ratio_exp (phi_pos hkN (hpos j)) (phi_pos hkN (hpos i))
-      simp only [r1, r2, Y_id, hk]
-    rw [hs]
-  rw [Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (key i))] at h0
-  simp only [← Finset.sum_div] at h0
-  linarith [h0]
-
-/-- Window facts (R8.1 (1)): with `|x_i|, |x_j| ≤ d/2`, `A = x_i + x_j + d`, `τ = x_j − x_i`:
-`0 ≤ A ≤ 2d`, `|τ| ≤ A`, `τ² ≤ A·d`. -/
-lemma window_facts {d xi xj : ℝ} (hi : |xi| ≤ d / 2) (hj : |xj| ≤ d / 2) :
-    0 ≤ xi + xj + d ∧ xi + xj + d ≤ 2 * d ∧ |xj - xi| ≤ xi + xj + d ∧ (xj - xi) ^ 2 ≤ (xi + xj + d) * d := by
-  have hd : 0 ≤ d := by linarith [abs_nonneg xi]
-  rw [abs_le] at hi hj
-  refine ⟨by linarith, by linarith, ?_, ?_⟩
-  · rw [abs_le]; constructor <;> linarith
-  · rcases le_total xi xj with h | h
-    · nlinarith [mul_nonneg (sub_nonneg.2 h) (show 0 ≤ d - (xj - xi) by linarith),
-        mul_nonneg hd (show 0 ≤ xi + d / 2 by linarith)]
-    · nlinarith [mul_nonneg (sub_nonneg.2 h) (show 0 ≤ d - (xi - xj) by linarith),
-        mul_nonneg hd (show 0 ≤ xj + d / 2 by linarith)]
-
-/-- **Optimal pairwise angle step** (R8.1 (3)): if `τ² ≤ A d`, `D ≥ 0` and `w ≥ 2Δ − D/d`, then
-`A·D − 2τ²Δ ≥ −τ² w`. -/
-lemma pair_angle {A τ d D Δ w : ℝ} (hd : 0 < d) (hτ : τ ^ 2 ≤ A * d) (hD : 0 ≤ D)
-    (hw : 2 * Δ - D / d ≤ w) : -(τ ^ 2 * w) ≤ A * D - 2 * τ ^ 2 * Δ := by
-  have h1 : τ ^ 2 * (2 * Δ - D / d) ≤ τ ^ 2 * w := mul_le_mul_of_nonneg_left hw (sq_nonneg τ)
-  have h2 : τ ^ 2 * (D / d) ≤ A * D := by
-    rw [mul_div_assoc', div_le_iff₀ hd]
-    nlinarith [mul_le_mul_of_nonneg_right hτ hD]
-  nlinarith [h1, h2]
-
-/-- Cubic identity (R7.2(i)): for symmetric `K` with zero row sums,
-`Σ_{i,j} K_ij (x_i+x_j)(x_j−x_i)² = −2 Σ_{i,j} K_ij x_i² x_j`. -/
-lemma cubic_id {N : ℕ} (K : Fin N → Fin N → ℝ) (hsym : ∀ i j, K i j = K j i)
-    (hrow : ∀ i, ∑ j, K i j = 0) (x : Fin N → ℝ) :
-    ∑ i, ∑ j, K i j * ((x i + x j) * (x j - x i) ^ 2) = -2 * ∑ i, ∑ j, K i j * (x i ^ 2 * x j) := by
-  have e : ∀ i j, K i j * ((x i + x j) * (x j - x i) ^ 2) =
-      K i j * x i ^ 3 + K i j * x j ^ 3 - K i j * (x i ^ 2 * x j) - K i j * (x i * x j ^ 2) := by
-    intro i j; ring
-  simp only [e, Finset.sum_sub_distrib, Finset.sum_add_distrib]
-  have a1 : ∑ i, ∑ j, K i j * x i ^ 3 = 0 := by
-    refine Finset.sum_eq_zero (fun i _ => ?_)
-    rw [← Finset.sum_mul, hrow i, zero_mul]
-  have a2 : ∑ i, ∑ j, K i j * x j ^ 3 = 0 := by
-    rw [Finset.sum_comm]
-    refine Finset.sum_eq_zero (fun j _ => ?_)
-    rw [← Finset.sum_mul, show ∑ i, K i j = ∑ i, K j i from Finset.sum_congr rfl (fun i _ => hsym i j),
-      hrow j, zero_mul]
-  have a3 : ∑ i, ∑ j, K i j * (x i * x j ^ 2) = ∑ i, ∑ j, K i j * (x i ^ 2 * x j) := by
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun j _ => ?_))
-    rw [hsym]; ring
-  rw [a1, a2, a3]
-  ring
-
-/-- Laplacian upper bound by row sums (Gershgorin form): `Σ_{i,j} u_ij (x_i−x_j)² ≤ 4R Σ_i (x_i − m)²`. -/
-lemma lap_le {N : ℕ} (u : Fin N → Fin N → ℝ) (hu : ∀ i j, 0 ≤ u i j) (hsym : ∀ i j, u i j = u j i)
-    (R : ℝ) (hR : ∀ i, ∑ j, u i j ≤ R) (x : Fin N → ℝ) (m : ℝ) :
-    ∑ i, ∑ j, u i j * (x i - x j) ^ 2 ≤ 4 * R * ∑ i, (x i - m) ^ 2 := by
-  have e : ∀ i j, u i j * (x i - x j) ^ 2 ≤ 2 * (u i j * (x i - m) ^ 2) + 2 * (u i j * (x j - m) ^ 2) := by
-    intro i j
-    nlinarith [mul_nonneg (hu i j) (sq_nonneg (x i + x j - 2 * m))]
-  have s1 : ∑ i, ∑ j, u i j * (x i - m) ^ 2 ≤ R * ∑ i, (x i - m) ^ 2 := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_le_sum (fun i _ => ?_)
-    rw [← Finset.sum_mul]
-    exact mul_le_mul_of_nonneg_right (hR i) (sq_nonneg _)
-  have s2 : ∑ i, ∑ j, u i j * (x j - m) ^ 2 = ∑ i, ∑ j, u i j * (x i - m) ^ 2 := by
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun j _ => ?_))
-    rw [hsym]
-  calc ∑ i, ∑ j, u i j * (x i - x j) ^ 2
-      ≤ ∑ i, ∑ j, (2 * (u i j * (x i - m) ^ 2) + 2 * (u i j * (x j - m) ^ 2)) :=
-        Finset.sum_le_sum (fun i _ => Finset.sum_le_sum (fun j _ => e i j))
-    _ = 2 * ∑ i, ∑ j, u i j * (x i - m) ^ 2 + 2 * ∑ i, ∑ j, u i j * (x j - m) ^ 2 := by
-        simp only [Finset.sum_add_distrib, Finset.mul_sum]
-    _ ≤ 4 * R * ∑ i, (x i - m) ^ 2 := by rw [s2]; linarith [s1]
-
-/-- `Wd(s, ρ, 0) = N` (a zero point: `φ_k(0) = 0` for `k ≥ 1`, here `Re(0^k) = 0`). -/
 lemma Wd_zero_w (N : ℕ) (ss ρ : ℝ) : Wd N ss ρ 0 = N := by
   rw [Wd_eq]
   have h : ∑ k ∈ Ico 1 N, ((N : ℝ) - k) * (coef N k ρ * ((0 : ℂ) ^ k).re / (coef N k ss * ss ^ k)) = 0 := by
@@ -3543,10 +3315,6 @@ noncomputable def pent (N : ℕ) (σ : ℝ) (k : ℕ) : ℝ :=
   if k = 0 then ((N : ℝ) - 1) / 2 else nuP N k σ
 
 /-- Normalised symbol `ρ`: `1` at `k = 0`, `ν_k(σ)/(m/2)` at `k ≥ 1`. -/
-noncomputable def rhoP (N : ℕ) (σ : ℝ) (k : ℕ) : ℝ :=
-  if k = 0 then 1 else nuP N k σ / (((N : ℝ) - 1) / 2)
-
-/-- Quadratic form of the `N × N` Toeplitz matrix with symbol `A`: `Σ_{p,q<N} x_p x_q A(|p−q|)`. -/
 noncomputable def qf {N : ℕ} (A : ℕ → ℝ) (x : Fin N → ℝ) : ℝ :=
   ∑ p : Fin N, ∑ q : Fin N, x p * x q * A (dd p.1 q.1)
 
@@ -3595,15 +3363,6 @@ lemma psd_tmat {N : ℕ} {A : ℕ → ℝ} (h : ∀ x : Fin N → ℝ, 0 ≤ qf 
   Matrix.posSemidef_iff_dotProduct_mulVec.mpr ⟨tmat_herm N A, fun x => by rw [dot_tmat]; exact h x⟩
 
 /-- `LemmaP2` in Mathlib matrix form (for certificates: `Matrix.PosDef` of a Toeplitz `tmat`). -/
-lemma lemmaP2_iff (N : ℕ) : LemmaP2 N ↔
-    ∀ σ1 σ2 : ℝ, 1 ≤ σ1 → 1 ≤ σ2 → (tmat N (fun k => pent N σ1 k * pent N σ2 k)).PosDef :=
-  ⟨fun h σ1 σ2 h1 h2 => posDef_tmat (h σ1 σ2 h1 h2),
-    fun h σ1 σ2 h1 h2 => qf_pos_of_posDef (h σ1 σ2 h1 h2)⟩
-
-/-- `LemmaP` in Mathlib matrix form. -/
-lemma lemmaP_iff (N : ℕ) : LemmaP N ↔ ∀ σ : ℝ, 1 ≤ σ → (tmat N (pent N σ)).PosDef :=
-  ⟨fun h σ hσ => posDef_tmat (h σ hσ), fun h σ hσ => qf_pos_of_posDef (h σ hσ)⟩
-
 lemma tmat_hadamard (N : ℕ) (A B : ℕ → ℝ) :
     Matrix.hadamard (tmat N A) (tmat N B) = tmat N (fun k => A k * B k) := by
   ext p q
@@ -3639,36 +3398,6 @@ lemma qf_smul {N : ℕ} (c : ℝ) (A : ℕ → ℝ) (x : Fin N → ℝ) :
   exact Finset.sum_congr rfl (fun q _ => by ring)
 
 /-- `LemmaP2` in the normalised form `Toep(1; ρ_k(σ1)ρ_k(σ2)) ≻ 0`. -/
-lemma lemmaP2_iff_rho {N : ℕ} (hN : 2 ≤ N) : LemmaP2 N ↔
-    ∀ σ1 σ2 : ℝ, 1 ≤ σ1 → 1 ≤ σ2 → ∀ x : Fin N → ℝ, x ≠ 0 →
-      0 < qf (fun k => rhoP N σ1 k * rhoP N σ2 k) x := by
-  have hN2 : (2 : ℝ) ≤ N := by exact_mod_cast hN
-  have hc : 0 < ((N : ℝ) - 1) / 2 := by linarith
-  have key : ∀ y z : ℝ, y * z = (((N : ℝ) - 1) / 2) ^ 2 *
-      (y / (((N : ℝ) - 1) / 2) * (z / (((N : ℝ) - 1) / 2))) := by
-    intro y z
-    rw [div_mul_div_comm, mul_div_assoc', eq_div_iff (mul_ne_zero hc.ne' hc.ne')]
-    ring
-  have e : ∀ σ1 σ2 : ℝ, ∀ x : Fin N → ℝ, qf (fun k => pent N σ1 k * pent N σ2 k) x =
-      (((N : ℝ) - 1) / 2) ^ 2 * qf (fun k => rhoP N σ1 k * rhoP N σ2 k) x := by
-    intro σ1 σ2 x
-    rw [← qf_smul]
-    refine qf_congr (fun k _ => ?_) x
-    beta_reduce
-    by_cases h0 : k = 0
-    · rw [pent, pent, rhoP, rhoP, if_pos h0, if_pos h0, if_pos h0, if_pos h0]
-      ring
-    · rw [pent, pent, rhoP, rhoP, if_neg h0, if_neg h0, if_neg h0, if_neg h0]
-      exact key _ _
-  constructor
-  · intro h σ1 σ2 h1 h2 x hx
-    have h3 := h σ1 σ2 h1 h2 x hx
-    rw [e] at h3
-    exact pos_of_mul_pos_right h3 (by positivity)
-  · intro h σ1 σ2 h1 h2 x hx
-    rw [e]
-    exact mul_pos (by positivity) (h σ1 σ2 h1 h2 x hx)
-
 lemma qf_ones {N : ℕ} (x : Fin N → ℝ) : qf (fun _ => (1 : ℝ)) x = (∑ p, x p) ^ 2 := by
   simp only [qf, mul_one]
   rw [sq, Finset.sum_mul_sum]
@@ -4360,12 +4089,6 @@ theorem lemmaE_of_P2 {N : ℕ} (hN : 2 ≤ N) (hP2 : LemmaP2 N) : LemmaE N := by
     linarith
 
 /-- **(b) + (a)**: `LemmaP2 N` ⇒ mo-234062 for `N` through the (E) interface. -/
-theorem main_of_P2_via_E {N : ℕ} (hN : 2 ≤ N) (hP2 : LemmaP2 N) (a : Fin N → ℂ)
-    (hyp : ∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0) :
-    ∀ k : ℕ, 1 ≤ k → k < N → elementary a k = 0 :=
-  main_of_E hN (lemmaE_of_P2 hN hP2) a hyp
-
-/-- **(c) + (b) + (a)**: `LemmaP N` ⇒ (P2) ⇒ (E) ⇒ mo-234062 for `N`. -/
 theorem main_of_P_via_E {N : ℕ} (hN : 2 ≤ N) (hP : LemmaP N) (a : Fin N → ℂ)
     (hyp : ∀ k : ℕ, 1 ≤ k → k < N → moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0) :
     ∀ k : ℕ, 1 ≤ k → k < N → elementary a k = 0 :=
@@ -4671,10 +4394,6 @@ lemma shift1 (W : ℕ → ℝ) (n : ℕ) :
     ∑ q ∈ range (n + 1), (q : ℝ) * W q = ∑ q ∈ range n, ((q : ℝ) + 1) * W (q + 1) := by
   rw [Finset.sum_range_succ']; simp
 
-lemma shift2 (W : ℕ → ℝ) (n : ℕ) :
-    ∑ q ∈ range (n + 1), (q : ℝ) ^ 2 * W q = ∑ q ∈ range n, ((q : ℝ) + 1) ^ 2 * W (q + 1) := by
-  rw [Finset.sum_range_succ']; simp
-
 lemma stein_upper (W : ℕ → ℝ) (n : ℕ) (μ : ℝ) (hμ : 0 ≤ μ) (hW : ∀ q, 0 ≤ W q)
     (h : ∀ q, q < n → ((q : ℝ) + 1) * W (q + 1) ≤ μ * W q) :
     ∑ q ∈ range (n + 1), (q : ℝ) * W q ≤ μ * ∑ q ∈ range (n + 1), W q := by
@@ -4685,28 +4404,6 @@ lemma stein_upper (W : ℕ → ℝ) (n : ℕ) (μ : ℝ) (hμ : 0 ≤ μ) (hW : 
     _ ≤ μ * ∑ q ∈ range (n + 1), W q := by
         apply mul_le_mul_of_nonneg_left _ hμ
         rw [Finset.sum_range_succ]; linarith [hW n]
-
-lemma stein_upper2 (W : ℕ → ℝ) (n : ℕ) (μ : ℝ) (hμ : 0 ≤ μ) (hW : ∀ q, 0 ≤ W q)
-    (h : ∀ q, q < n → ((q : ℝ) + 1) ^ 2 * W (q + 1) ≤ μ * W q) :
-    ∑ q ∈ range (n + 1), (q : ℝ) ^ 2 * W q ≤ μ * ∑ q ∈ range (n + 1), W q := by
-  rw [shift2]
-  calc ∑ q ∈ range n, ((q : ℝ) + 1) ^ 2 * W (q + 1) ≤ ∑ q ∈ range n, μ * W q :=
-        Finset.sum_le_sum (fun q hq => h q (Finset.mem_range.mp hq))
-    _ = μ * ∑ q ∈ range n, W q := by rw [Finset.mul_sum]
-    _ ≤ μ * ∑ q ∈ range (n + 1), W q := by
-        apply mul_le_mul_of_nonneg_left _ hμ
-        rw [Finset.sum_range_succ]; linarith [hW n]
-
-lemma mean_sq (s : Finset ℕ) (W : ℕ → ℝ) (hW : ∀ q, 0 ≤ W q) :
-    (∑ q ∈ s, (q : ℝ) * W q) ^ 2 ≤ (∑ q ∈ s, (q : ℝ) ^ 2 * W q) * ∑ q ∈ s, W q := by
-  have h := Finset.sum_mul_sq_le_sq_mul_sq s (fun q => (q : ℝ) * Real.sqrt (W q)) (fun q => Real.sqrt (W q))
-  have e1 : ∀ q : ℕ, (q : ℝ) * Real.sqrt (W q) * Real.sqrt (W q) = (q : ℝ) * W q := by
-    intro q; rw [mul_assoc, Real.mul_self_sqrt (hW q)]
-  have e2 : ∀ q : ℕ, ((q : ℝ) * Real.sqrt (W q)) ^ 2 = (q : ℝ) ^ 2 * W q := by
-    intro q; rw [mul_pow, Real.sq_sqrt (hW q)]
-  have e3 : ∀ q : ℕ, Real.sqrt (W q) ^ 2 = W q := fun q => Real.sq_sqrt (hW q)
-  simp only [e1, e2, e3] at h
-  exact h
 
 lemma cs_inv (s : Finset ℕ) (W : ℕ → ℝ) (hW : ∀ q, 0 ≤ W q) :
     (∑ q ∈ s, W q) ^ 2 ≤ (∑ q ∈ s, W q / ((q : ℝ) + 1)) * ∑ q ∈ s, W q * ((q : ℝ) + 1) := by
@@ -4852,36 +4549,6 @@ lemma Yd_upper {m k : ℕ} (hk : k ≤ m) {σ : ℝ} (hσ : 0 < σ) :
     _ ≤ (m : ℝ) ^ 2 * Wt m k σ q := h2
 
 /-- `Y_0(σ)² ≤ λ²` (second Stein moment + Cauchy–Schwarz). -/
-lemma Yd0_sq {m : ℕ} {σ : ℝ} (hσ : 0 < σ) : Yd (m + 1) σ 0 ^ 2 ≤ (m : ℝ) ^ 2 / σ := by
-  have hW := Wt_nonneg m 0 hσ.le
-  have hZ : 0 < ∑ q ∈ range (m - 0 + 1), Wt m 0 σ q := by
-    rw [← coef_Wt (Nat.zero_le m)]; exact coef_pos (by omega) hσ.le
-  have h2 : ∑ q ∈ range (m - 0 + 1), (q : ℝ) ^ 2 * Wt m 0 σ q ≤ (m : ℝ) ^ 2 / σ * ∑ q ∈ range (m - 0 + 1), Wt m 0 σ q := by
-    apply stein_upper2 _ _ _ (by positivity) hW
-    intro q hq
-    have hr := Wt_ratio (k := 0) hq σ
-    have hq' : (q : ℝ) + 1 ≤ m := by
-      have : q + 1 ≤ m := by omega
-      exact_mod_cast this
-    have hA : 0 ≤ ((q : ℝ) + 1) * Wt m 0 σ (q + 1) := mul_nonneg (by positivity) (hW _)
-    rw [div_mul_eq_mul_div, le_div_iff₀ hσ]
-    have hmq : 0 ≤ (m : ℝ) - q := by have := Nat.cast_nonneg (α := ℝ) q; linarith
-    simp only [Nat.cast_zero, zero_add, sub_zero] at hr
-    have hprod : ((m : ℝ) - q) * ((m : ℝ) - q) ≤ (m : ℝ) ^ 2 := by
-      have := Nat.cast_nonneg (α := ℝ) q; nlinarith
-    have h3 := mul_le_mul_of_nonneg_left hprod (hW q)
-    have hr' : ((q : ℝ) + 1) ^ 2 * Wt m 0 σ (q + 1) * σ = Wt m 0 σ q * ((m : ℝ) - q) * ((m : ℝ) - q) := by
-      rw [← hr]; ring
-    calc ((q : ℝ) + 1) ^ 2 * Wt m 0 σ (q + 1) * σ = Wt m 0 σ q * ((m : ℝ) - q) * ((m : ℝ) - q) := hr'
-      _ = Wt m 0 σ q * (((m : ℝ) - q) * ((m : ℝ) - q)) := by ring
-      _ ≤ Wt m 0 σ q * (m : ℝ) ^ 2 := h3
-      _ = (m : ℝ) ^ 2 * Wt m 0 σ q := by ring
-  have hms := mean_sq (range (m - 0 + 1)) (Wt m 0 σ) hW
-  rw [Yd_eq (Nat.zero_le m) hσ.le, div_pow, div_le_iff₀ (by positivity)]
-  have := mul_le_mul_of_nonneg_right h2 hZ.le
-  nlinarith
-
-/-- `Y_0(σ)(Y_0(σ)+1) ≥ λ²(1 − 2(Y_0(σ)+1)/m)` (Stein identity, lower side, + Cauchy–Schwarz for `E[1/(q+1)]`). -/
 lemma Yd0_low {m : ℕ} (hm : 1 ≤ m) {σ : ℝ} (hσ : 0 < σ) :
     (m : ℝ) ^ 2 / σ * (1 - 2 * (Yd (m + 1) σ 0 + 1) / m) ≤ Yd (m + 1) σ 0 * (Yd (m + 1) σ 0 + 1) := by
   have hW := Wt_nonneg m 0 hσ.le
@@ -5146,17 +4813,6 @@ def LargeFrom (N0 : ℕ) : Prop := ∀ N, N0 ≤ N → Concl N
 def PairPos (N : ℕ) : Prop := ∀ a b : ℝ, a < b → 0 ≤ a + b → ∀ θ : ℝ, 0 < Pfun N a b θ
 
 /-- Lemma (P) on a σ-range (base-case steps can be split by σ; corner steps use `CornerP`). -/
-def LemmaPOn (N : ℕ) (S : Set ℝ) : Prop := ∀ σ ∈ S, ∀ x : Fin N → ℝ, x ≠ 0 → 0 < qf (pent N σ) x
-
-/-- Corner-(P) (wDG N14 form): `Toep(ρ(σ)) ≻ 0` for `m/√σ ≤ Λ`, here as `Toep(pent) ≻ 0` (`pent = (m/2)·ρ`). -/
-def CornerP (m : ℕ) (Λ : ℝ) : Prop := LemmaPOn (m + 1) {σ | 1 < σ ∧ (m : ℝ) / Real.sqrt σ ≤ Λ}
-
-theorem lemmaP_of_on {N : ℕ} {c : ℝ} (h1 : LemmaPOn N (Set.Icc 1 c)) (h2 : LemmaPOn N (Set.Ici c)) : LemmaP N := by
-  intro σ hσ x hx
-  rcases le_total σ c with h | h
-  · exact h1 σ ⟨hσ, h⟩ x hx
-  · exact h2 σ h x hx
-
 theorem concl_of_P {N : ℕ} (hN : 2 ≤ N) (h : LemmaP N) : Concl N := fun a hyp => main_of_P hN h a hyp
 
 theorem pairPos_pos {N : ℕ} (h : PairPos N) {a b : ℝ} (hab : a < b) (θ : ℝ) : 0 < Pfun N a b θ := by
@@ -5181,18 +4837,6 @@ theorem concl_of_PairPos {N : ℕ} (hN : 2 ≤ N) (h : PairPos N) : Concl N := b
   rw [pair_cosh a b θ]
   have hE2 : 0 < 2 * Real.exp (((N : ℝ) - 1) / 2 * (a + b)) := by positivity
   exact mul_pos hE2 (pairPos_pos h hab θ)
-
-theorem pairPos_of_E {N : ℕ} (hN : 2 ≤ N) (hE : LemmaE N) : PairPos N :=
-  fun _ _ hab hs θ => Pfun_pos_half hN hE hab hs θ
-
-theorem baseRange_split {lo mid hi : ℕ} (h1 : BaseRange lo mid) (h2 : BaseRange (mid + 1) hi) : BaseRange lo hi := by
-  intro N hlo hhi
-  rcases le_or_gt N mid with h | h
-  · exact h1 N hlo h
-  · exact h2 N (by omega) hhi
-
-theorem baseRange_of_P {lo hi : ℕ} (hlo : 2 ≤ lo) (h : ∀ N, lo ≤ N → N ≤ hi → LemmaP N) : BaseRange lo hi :=
-  fun N h1 h2 => concl_of_P (by omega) (h N h1 h2)
 
 theorem largeFrom_of_PairPos {N0 : ℕ} (h0 : 2 ≤ N0) (h : ∀ N, N0 ≤ N → PairPos N) : LargeFrom N0 :=
   fun N hN => concl_of_PairPos (by omega) (h N hN)
@@ -6893,16 +6537,6 @@ theorem outerAB_of_H3site (h : H3site) : ∀ N, 31 ≤ N → OuterAB N := by
   rfl
 
 /-- **The draft site step H2 holds given Carathéodory–Fejér** (everything else compiled). -/
-theorem H2site_of_CF (hCF : CaraFejer) : H2site := by
-  intro N hN Q Y hout a0 hyp
-  have hN2 : 2 ≤ N := by omega
-  have hAB : OuterAB N := by
-    refine outerAB_of_fun Y (fun k a b hk1 hk => ?_) hout
-    rw [Ymean_inl (show k ≠ 0 by omega)]
-    rfl
-  exact concl_of_PairPos hN2 (pairPos_of_parts hN (winCND_holds hN2) (outerPos_of_AB hCF hN2 hAB)) a0 hyp
-
-/-- **H3site + CaraFejer ⇒ conclusion for every N ≥ 31.** -/
 theorem largeFrom_of_H3site (hCF : CaraFejer) (h : H3site) : LargeFrom 31 :=
   largeFrom_of_AB hCF (outerAB_of_H3site h)
 
@@ -8009,9 +7643,6 @@ theorem caraFejer_holds : CaraFejer := by
   exact WDB234LV.cf_fin n hn t c (fun x => hpsd x) hc θ
 
 /-- **The draft site step H2 (assembly: outer single pairs ⇒ conclusion, `N ≥ 31`) — PROVED.** -/
-theorem H2site_holds : H2site := H2site_of_CF caraFejer_holds
-
-/-- **LARGE-N SIDE**: wDH's outer single-pair statement `H3site` ⇒ mo-234062's conclusion for every `N ≥ 31`. -/
 theorem largeFrom_of_H3 (h : H3site) : LargeFrom 31 := largeFrom_of_H3site caraFejer_holds h
 
 end WDB234G
@@ -8041,25 +7672,6 @@ def H3site0 : Prop :=
           2 * ∑ k ∈ Finset.Ico 1 N, ((N : ℝ) - k) *
             (((b - a) * Y k a b - 1 + Real.exp (-((b - a) * Y k a b))) / 2 * Real.cos (k * θ))
 
-def H2site0 : Prop :=
-  ∀ N : ℕ, 31 ≤ N →
-    let Q : ℕ → ℝ → ℝ := fun k x => ∑ q ∈ Finset.range (N - k),
-      ((N - 1).choose q : ℝ) * ((N - 1).choose (k + q) : ℝ) * x ^ (N - 1 - k - q)
-    let Y : ℕ → ℝ → ℝ → ℝ := fun k a b =>
-      ((((k : ℝ) - ((N : ℝ) - 1)) / 2) * (b - a) + Real.log (Q k (Real.exp b)) - Real.log (Q k (Real.exp a))) / (b - a)
-    (∀ a b : ℝ, 0 ≤ a → a < b → b - a < 2 * Real.log 3 →
-      (2 / 3 : ℝ) * ((13 / 25 : ℝ) * ((N : ℝ) - 1)) ^ (1 / 4 : ℝ) ≤ ((N : ℝ) - 1) / Real.sinh (b / 2) →
-      ∀ θ : ℝ, 0 ≤ (N : ℝ) * (((N : ℝ) - 1) / 2) ^ 2 +
-          2 * ∑ k ∈ Finset.Ico 1 N, ((N : ℝ) - k) * (Y k a b ^ 2 * Real.cos (k * θ)) ∧
-        0 < (N : ℝ) + 2 * ∑ k ∈ Finset.Ico 1 N, ((N : ℝ) - k) * Real.cos (k * θ) +
-          (N : ℝ) * ((b - a) * (((N : ℝ) - 1) / 2) - 1 + Real.exp (-((b - a) * (((N : ℝ) - 1) / 2)))) / 2 +
-          2 * ∑ k ∈ Finset.Ico 1 N, ((N : ℝ) - k) *
-            (((b - a) * Y k a b - 1 + Real.exp (-((b - a) * Y k a b))) / 2 * Real.cos (k * θ))) →
-    ∀ a : Fin N → ℂ,
-      (∀ k : ℕ, 1 ≤ k → k < N → OMA.S_mo_234062.moment a (fun j => (Complex.normSq (a j) : ℂ)) k = 0) →
-      ∀ k : ℕ, 1 ≤ k → k < N → OMA.S_mo_234062.elementary a k = 0
-
-/-- Outer single pairs with `0 ≤ a` only. -/
 def OuterAB0 (N : ℕ) : Prop :=
   ∀ a b : ℝ, 0 ≤ a → OuterPair N a b → ∀ θ : ℝ, 0 ≤ Ej N a b 1 θ ∧ 0 < DQ N a b θ
 
@@ -8191,15 +7803,6 @@ theorem outerAB_of_H3site0 (h : H3site0) : ∀ N, 31 ≤ N → OuterAB N := by
   rfl
 
 /-- **Variant step H2 with the weaker outer block (`0 ≤ a`)** — PROVED. -/
-theorem H2site0_holds : H2site0 := by
-  intro N hN Q Y hout a0 hyp
-  have hN2 : 2 ≤ N := by omega
-  have hAB : OuterAB N := by
-    refine outerAB_of_AB0 hN2 (outerAB0_of_fun Y (fun k a b hk1 hk => ?_) hout)
-    rw [Ymean_inl (show k ≠ 0 by omega)]
-    rfl
-  exact concl_of_PairPos hN2 (pairPos_of_parts hN (winCND_holds hN2) (outerPos_of_AB caraFejer_holds hN2 hAB)) a0 hyp
-
 theorem largeFrom_of_H30 (h : H3site0) : LargeFrom 31 := largeFrom_of_AB caraFejer_holds (outerAB_of_H3site0 h)
 
 end WDB234G
