@@ -190,22 +190,6 @@ open scoped MatrixGroups LinearAlgebra.Projectivization
 
 variable {F : Type*} [Field F]
 
-theorem splitMatrix_coe (a b x : F) :
-    splitMatrix a b (x : Quaternion F) = Matrix.scalar (Fin 2) x := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [splitMatrix, Matrix.scalar_apply, Matrix.diagonal_apply]
-
-def splitMatrixHom (a b : F) (hs : a ^ 2 + b ^ 2 = -1) : Quaternion F →* (Matrix (Fin 2) (Fin 2) F) where
-  toFun := splitMatrix a b
-  map_one' := by
-    rw [← Quaternion.coe_one, splitMatrix_coe, map_one]
-  map_mul' := splitMatrix_mul a b hs
-
-def quaternionGL (a b : F) (hs : a ^ 2 + b ^ 2 = -1) (q : Quaternion F)
-    (hq : normSq q ≠ 0) : GL (Fin 2) F :=
-  Matrix.GeneralLinearGroup.mkOfDetNeZero (splitMatrix a b q) (by rwa [det_splitMatrix a b hs])
-
 def normThreeGenerator (R : Type*) [CommRing R] (k : Fin 3) : Quaternion R :=
   ![normThreeA R, normThreeB R, normThreeC R] k
 
@@ -225,12 +209,6 @@ namespace OMA.S6CR_mo_26916_R1
 
 open OMA.S_mo_26916
 open scoped Quaternion
-
-def H1 : Prop := ∀ p : ℕ, p.Prime → p % 8 = 7 → ∀ x y : ℍ[ℤ],
-    Quaternion.normSq x = p → Quaternion.normSq y = p →
-    ∃ l : List ℍ[ℤ], (∀ a ∈ l, a.re = 0 ∧ (a.imI = 1 ∨ a.imI = -1) ∧
-      (a.imJ = 1 ∨ a.imJ = -1) ∧ (a.imK = 1 ∨ a.imK = -1)) ∧
-      ∃ s : ℍ[ℤ], star y * (l.prod * x) = (p : ℍ[ℤ]) * s
 
 def H2 : Prop := ∀ a x : ℍ[ℤ], (a.re = 0 ∧ (a.imI = 1 ∨ a.imI = -1) ∧
       (a.imJ = 1 ∨ a.imJ = -1) ∧ (a.imK = 1 ∨ a.imK = -1)) →
