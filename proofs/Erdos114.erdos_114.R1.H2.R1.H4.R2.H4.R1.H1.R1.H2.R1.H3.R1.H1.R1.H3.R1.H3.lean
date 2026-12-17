@@ -27,20 +27,8 @@ theorem imaginaryPart_natDegree_le (p : ℂ[X]) :
   apply natDegree_le_iff_coeff_eq_zero.mpr
   intro j hj
   simp [coeff_eq_zero_of_natDegree_lt hj]
-theorem imaginaryPart_eval (p : ℂ[X]) (x : ℝ) :
-    (imaginaryPart p).eval x = (p.eval (x : ℂ)).im := by
-  rw [eval_eq_sum_range' ((imaginaryPart_natDegree_le p).trans_lt (Nat.lt_succ_self _)),
-    eval_eq_sum_range]
-  simp only [imaginaryPart_coeff, Complex.im_sum, ← Complex.ofReal_pow,
-    Complex.mul_im, Complex.ofReal_im, Complex.ofReal_re, mul_zero, zero_add]
 def realSlice (p : ℂ[X]) (u : ℂ) (h : ℝ) : ℝ[X] :=
   imaginaryPart (p.comp (C u * X + C (u * (h : ℂ) * Complex.I)))
-theorem realSlice_eval (p : ℂ[X]) (u : ℂ) (h x : ℝ) :
-    (realSlice p u h).eval x = (p.eval (u * ((x : ℂ) + (h : ℂ) * Complex.I))).im := by
-  rw [realSlice, imaginaryPart_eval, eval_comp]
-  congr 2
-  simp only [eval_add, eval_mul, eval_C, eval_X]
-  ring
 theorem realSlice_natDegree_le (p : ℂ[X]) (u : ℂ) (h : ℝ) :
     (realSlice p u h).natDegree ≤ p.natDegree := by
   refine (imaginaryPart_natDegree_le _).trans (natDegree_comp_le.trans ?_)
@@ -117,11 +105,6 @@ end
 section
 open Polynomial
 namespace EHP
-theorem criticalValues_finite (p : ℂ[X]) (hn : 0 < p.natDegree) :
-    (criticalValues p).Finite := by
-  apply Set.Finite.image
-  simpa [IsCriticalPoint, IsRoot] using
-    finite_setOfPred_isRoot (derivative_ne_zero.mpr hn.ne' : p.derivative ≠ 0)
 theorem fiber_polynomial_ne_zero (p : ℂ[X]) (hn : 0 < p.natDegree) (w : ℂ) :
     p - C w ≠ 0 := by
   apply ne_zero_of_natDegree_gt (n := 0)
@@ -139,9 +122,6 @@ theorem regular_fiber_nodup (p : ℂ[X]) (hn : 0 < p.natDegree) (w : ℂ)
   refine ⟨z, ?_, ?_⟩
   · simpa [IsCriticalPoint, IsRoot] using hdz
   · simpa [IsRoot, sub_eq_zero] using hz
-theorem fiber_finite (p : ℂ[X]) (hn : 0 < p.natDegree) (w : ℂ) :
-    Set.Finite {z : ℂ | p.eval z = w} := by
-  simpa [IsRoot, sub_eq_zero] using finite_setOfPred_isRoot (fiber_polynomial_ne_zero p hn w)
 theorem regular_fiber_ncard (p : ℂ[X]) (hn : 0 < p.natDegree) (w : ℂ)
     (hw : w ∉ criticalValues p) : {z : ℂ | p.eval z = w}.ncard = p.natDegree := by
   classical
@@ -182,9 +162,6 @@ theorem length_comp_affine (p : ℂ[X]) {u : ℂ} (hu : ‖u‖ = 1) (a : ℂ) :
   unfold length
   rw [lemniscate_comp_affine, hi.hausdorffMeasure_preimage (Or.inr hs)]
   simp [hs.range_eq]
-theorem length_comp_translate (p : ℂ[X]) (a : ℂ) :
-    length (p.comp (X + C a)) = length p := by
-  simpa using length_comp_affine p (u := 1) (by simp) a
 theorem lemniscate_mul_unit (p : ℂ[X]) {v : ℂ} (hv : ‖v‖ = 1) :
     lemniscate (C v * p) = lemniscate p := by
   ext z
@@ -265,22 +242,6 @@ section
 open Polynomial Topology Filter
 open scoped Topology
 namespace EHP
-theorem polynomial_isLocalHomeomorphOn_regular (p : ℂ[X]) :
-    IsLocalHomeomorphOn p.eval (p.eval ⁻¹' (criticalValues p)ᶜ) := by
-  intro z hz
-  have hd : p.derivative.eval z ≠ 0 := by
-    intro hzero
-    exact hz ⟨z, hzero, rfl⟩
-  let hf := (p.hasStrictDerivAt z).hasStrictFDerivAt_equiv hd
-  exact ⟨hf.toOpenPartialHomeomorph p.eval, hf.mem_toOpenPartialHomeomorph_source, rfl⟩
-theorem polynomial_isCoveringMapOn_regular (p : ℂ[X]) (hn : 0 < p.natDegree) :
-    IsCoveringMapOn p.eval (criticalValues p)ᶜ := by
-  have hclosed := (p.isProperMap_eval (natDegree_pos_iff_degree_pos.mp hn)).isClosedMap
-  apply hclosed.isCoveringMapOn_of_isLocalHomeomorphOn
-  · intro w hw
-    change Set.Finite {z : ℂ | p.eval z = w}
-    exact fiber_finite p hn w
-  · exact polynomial_isLocalHomeomorphOn_regular p
 theorem inverse_chart_hasStrictDerivAt (p : ℂ[X]) (e : OpenPartialHomeomorph ℂ ℂ)
     (he : (e : ℂ → ℂ) = p.eval) (w : ℂ) (hw : w ∈ e.target)
     (hregular : w ∉ criticalValues p) :
