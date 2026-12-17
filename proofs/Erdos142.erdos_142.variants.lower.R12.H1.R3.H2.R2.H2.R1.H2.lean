@@ -122,13 +122,6 @@ end OMA.X0k
 
 namespace OMA.X0k
 
-lemma double_all (k N : ℕ) : r k (2 * N) ≤ 2 * r k N := by
-  rcases lt_or_ge k 2 with hk | hk
-  · interval_cases k
-    · simp only [r, Set.IsAPOfLengthFree.maxCard_zero]; rfl
-    · simp only [r, Set.IsAPOfLengthFree.maxCard_one]; rfl
-  · exact double k N hk
-
 lemma mono {k N M : ℕ} (h : N ≤ M) : r k N ≤ r k M := by
   show sSup _ ≤ _
   apply csSup_le'
